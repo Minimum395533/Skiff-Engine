@@ -1,5 +1,7 @@
 # Skiff Blocks · branch review
 
+See [Diagnostic levels and test plan](DIAGNOSTICS.md) for help with errors, warnings and suggestions.
+
 Start the server from the repository root with `python -m http.server 8000 --bind 127.0.0.1`. Open [Blocks](http://127.0.0.1:8000/blocks/) or select **Blocks ↗** in the [game](http://127.0.0.1:8000/). Use the source project. The prebuilt Skiff.html demo is unchanged. The editor requires no package install.
 
 ## Coming from Scratch
