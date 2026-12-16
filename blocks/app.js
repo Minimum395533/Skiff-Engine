@@ -1,3 +1,16 @@
+import { studioPreview, authoredEdit } from "./inspector.js";
+import { encode, inspect, locate as locateArchive, same } from "./archive.js";
+import {
+  metadata,
+  processZip,
+  starter,
+  getBytes,
+  safeName,
+  storeDraft,
+  downloadFile,
+  collision,
+} from "./project.js";
+import { player, sandbox } from "./player.js";
 import {
   checkName,
   freshTemplate,
@@ -142,6 +155,8 @@ function choose(name) {
 }
 $("file").onchange = (e) => choose(e.target.value);
 function sync(typing = false) {
+  recordProjectChange();
+  scheduleDraft();
   if (!typing) {
     code.value = ed.source;
     code.scrollLeft = 0;
@@ -172,6 +187,7 @@ function sync(typing = false) {
   $("board").style.opacity = ed.error ? ".45" : "1";
   for (let id of [
     "tray",
+    "define",
     "tools",
     "classes",
     "new",
@@ -180,15 +196,20 @@ function sync(typing = false) {
     "setting",
   ])
     $(id).inert = !!ed.error;
-  $("undo").disabled = !ed.undoStack.length;
-  $("redo").disabled = !ed.redoStack.length;
+  $("undo").disabled = !(workspace ? workspace.undo : ed.undoStack).length;
+  $("redo").disabled = !(workspace ? workspace.redo : ed.redoStack).length;
   $("save").disabled = !!ed.error;
-  $("dirty").textContent =
-    [...files.values()].filter((f) => f.saved !== f.ed.source).length +
-    " unsaved";
+  $("dirty").textContent = workspace
+    ? changed()
+      ? "Project changed"
+      : "Project current"
+    : [...files.values()].filter((f) => f.saved !== f.ed.source).length +
+      " unsaved";
   for (let o of $("file").options) {
     let f = files.get(o.value);
-    o.textContent = o.value + (f.saved === f.ed.source ? "" : " •");
+    o.textContent =
+      o.value +
+      ((workspace ? f.baseline : f.saved) === f.ed.source ? "" : " •");
   }
   if (ed.error) status("Blocks paused · " + ed.error.message, true);
   else
@@ -376,7 +397,54 @@ code.oninput = () => {
   sync(true);
   cursor();
 };
+function recordProjectChange() {
+  const w = workspace;
+  if (!w) return;
+  const current = new Map([...files].map(([name, f]) => [name, f.ed.source]));
+  if (w.last) {
+    const diff = [];
+    for (let [name, value] of current)
+      if (w.last.has(name) && w.last.get(name) !== value)
+        diff.push({ name, before: w.last.get(name), after: value });
+    if (w.lastData !== w.data)
+      diff.push({ assets: true, before: w.lastData, after: w.data });
+    if (diff.length && !w.replaying) {
+      w.undo.push(diff);
+      if (w.undo.length > 150) w.undo.shift();
+      w.redo = [];
+    }
+  }
+  w.lastData = w.data;
+  w.last = current;
+}
+function projectHistory(back) {
+  const w = workspace,
+    from = back ? w.undo : w.redo,
+    to = back ? w.redo : w.undo;
+  const diff = from.pop();
+  if (!diff) return;
+  w.replaying = true;
+  try {
+    for (let edit of diff) {
+      if (edit.assets) {
+        w.data = back ? edit.before : edit.after;
+        continue;
+      }
+      let dest = files.get(edit.name).ed;
+      dest.set(back ? edit.before : edit.after, dest.revision, true);
+    }
+    to.push(diff);
+    const name = diff[0].name;
+    if (name && file !== files.get(name)) choose(name);
+    else sync();
+    if (!current()) switchView("code");
+  } finally {
+    w.replaying = false;
+  }
+}
+
 function history(back) {
+  if (workspace) return projectHistory(back);
   ed.history(back);
   sync();
 }
@@ -387,7 +455,8 @@ document.addEventListener("keydown", (e) => {
   let k = e.key.toLowerCase();
   if (["z", "y", "s"].includes(k)) {
     e.preventDefault();
-    if (k === "s") $("save").click();
+    if (k === "s")
+      workspace ? safe(() => saveProject(e.shiftKey)) : $("save").click();
     else history(k === "z" && !e.shiftKey);
   }
 });
@@ -2254,7 +2323,7 @@ function projectInfo() {
     children: [],
     assets: [],
   };
-  const d = files.get("project.js")?.ed.doc;
+  const d = files.get(named("project.js"))?.ed.doc;
   if (!d) return base;
   walk(d.ast, (n) => {
     if (
@@ -2331,11 +2400,14 @@ function projectInfo() {
 }
 $("attach").onclick = () =>
   safe(() => {
-    if (file !== files.get("scripts.js") || !current())
+    if (file !== files.get(named("scripts.js")) || !current())
       throw Error("Select an exported class in demo/scripts.js.");
     let source = Object.fromEntries(
       [...files].map(([k, v]) => [k, v.ed.source]),
     );
+    if (workspace)
+      for (let n of ["project.js", "scripts.js"])
+        source[n] = files.get(named(n))?.ed.source;
     const targets = attachmentTargets(source["project.js"]);
     if (!targets.length)
       throw Error(
@@ -2379,17 +2451,17 @@ $("attach").onclick = () =>
     };
     destination.onchange();
     confirmBtn("Apply to project draft", () => {
-      if (files.get("project.js").ed.source !== source["project.js"])
+      if (files.get(named("project.js")).ed.source !== source["project.js"])
         throw Error("Project changed. Reopen the attachment dialog.");
-      files.get("project.js").ed.set(plan());
+      files.get(named("project.js")).ed.set(plan());
       dialog.close();
-      choose("project.js");
+      choose(named("project.js"));
       switchView("code");
       let at = code.value.indexOf(
         "behavior(" +
           JSON.stringify(destination.value) +
           ', "' +
-          files.get("scripts.js").selected +
+          files.get(named("scripts.js")).selected +
           '"',
       );
       if (at >= 0) {
@@ -2404,13 +2476,25 @@ $("attach").onclick = () =>
 async function ingest(items) {
   let first;
   for (let { f, handle } of items) {
-    let name = f.name,
+    let name = workspace
+        ? workspace.meta.entry.split("/").slice(0, -1).concat(f.name).join("/")
+        : f.name,
       source = decode(await f.arrayBuffer());
+    if (workspace && !/\.m?js$/i.test(name))
+      throw Error("Select a JavaScript module.");
     let old = files.get(name);
-    if (old && old.saved !== old.ed.source && old.ed.source !== source) {
+    if (
+      old &&
+      (workspace || old.saved !== old.ed.source) &&
+      old.ed.source !== source
+    ) {
       let i = 1;
-      while (files.has(name + " (" + i + ")")) i++;
-      name += " (" + i + ")";
+      const copy = (k) =>
+        workspace
+          ? name.replace(/(\.m?js)$/i, "-" + k + "$1")
+          : name + " (" + k + ")";
+      while (files.has(copy(i))) i++;
+      name = copy(i);
     }
     first ??= name;
     addFile(name, source, handle);
@@ -2514,7 +2598,7 @@ $("save").onclick = () =>
           content,
           "Download draft separately",
           () => {
-            download(name + ".draft.js", s);
+            download(name.split("/").at(-1) + ".draft.js", s);
             dialog.close();
           },
           "choice logic",
@@ -2542,13 +2626,20 @@ $("save").onclick = () =>
       }
       await writer.write(s);
       await writer.close();
-    } else download(name.replace(/ \(\d+\)$/, ""), s);
+    } else
+      download(
+        name
+          .split("/")
+          .at(-1)
+          .replace(/ \(\d+\)$/, ""),
+        s,
+      );
     f.saved = s;
     sync(true);
     status(f.handle ? "Saved " + name : "Download requested · " + name);
   });
 window.addEventListener("beforeunload", (e) => {
-  if ([...files.values()].some((f) => f.ed.source !== f.saved)) {
+  if (changed()) {
     e.preventDefault();
     e.returnValue = true;
   }
@@ -2565,7 +2656,689 @@ $("help").onclick = () => {
     make(content, "p", "", line);
   link("raw");
 };
+// Project mode owns a file map. The per-module buffers stay the source of truth.
+let workspace,
+  timer,
+  busy = false;
+function named(name) {
+  if (!workspace) return name;
+  const m = workspace.meta;
+  return (
+    (name === "project.js" ? m.files?.project : m.files?.behaviors?.[0]) ||
+    [...files.keys()].find((p) => p.endsWith("/" + name)) ||
+    name
+  );
+}
+function changed() {
+  return (
+    !!workspace?.dirty ||
+    workspace?.savedData !== workspace?.data ||
+    [...files.values()].some((f) =>
+      workspace ? f.ed.source !== f.baseline : f.ed.source !== f.saved,
+    )
+  );
+}
+function snapshot() {
+  const out = new Map(workspace.data);
+  for (const [path, f] of files) out.set(path, encode(f.ed.source));
+  return out;
+}
+function scheduleDraft() {
+  clearTimeout(timer);
+  if (!workspace) return;
+  $("projectTitle").textContent =
+    workspace.meta.title + (changed() ? " •" : "");
+  $("projectTitle").title = workspace.name;
+  if (!changed()) return;
+  const w = workspace;
+  timer = setTimeout(() => {
+    if (w === workspace)
+      storeDraft("save", {
+        id: w.id,
+        title: w.meta.title,
+        time: Date.now(),
+        data: snapshot(),
+      }).catch(() => status("Recovery unavailable. Save a ZIP now.", true));
+  }, 600);
+}
+function install(data, meta, handle, disk, dirty = false) {
+  const next = new Map();
+  for (let [path, bytes] of data) {
+    if (!/\.m?js$/i.test(path)) continue;
+    let source = decode(bytes);
+    next.set(path, {
+      ed: new Editor(source),
+      saved: source,
+      baseline: source,
+      selected: path.endsWith("/scripts.js") ? "Dash" : "",
+    });
+  }
+  const first = next.has(meta.files?.behaviors?.[0])
+    ? meta.files.behaviors[0]
+    : meta.entry;
+  const open = () => {
+    clearTimeout(timer);
+    files = next;
+    file = null;
+    workspace = {
+      savedData: data,
+      undo: [],
+      redo: [],
+      id: crypto.randomUUID(),
+      data,
+      meta,
+      handle,
+      disk,
+      dirty,
+      name: handle?.name || safeName(meta.title) + ".zip",
+    };
+    document.body.classList.add("inProject");
+    document.title = meta.title + " · Project";
+    dialog.close();
+    choose(first);
+    switchView(ed.doc?.classes.length ? "split" : "code");
+    status(
+      "Opened " + meta.title + " · " + data.size + " files · No code has run",
+    );
+  };
+  if (!changed()) return open();
+  modal("Unsaved work");
+  make(
+    content,
+    "p",
+    "",
+    "Save before switching, or discard the current edits. Closing this window cancels the switch.",
+  );
+  if (workspace)
+    btn(
+      content,
+      "Save current project",
+      async () => {
+        let w = workspace;
+        await saveProject(false);
+        if (w === workspace && !changed() && !dialog.open) open();
+      },
+      "choice input",
+    );
+  else
+    btn(
+      content,
+      "Save current JS module",
+      () => {
+        dialog.close();
+        $("save").click();
+      },
+      "choice input",
+    );
+  btn(content, "Discard and open " + meta.title, open, "choice logic");
+}
+function reviewArchive(data, handle, disk, dirty = false) {
+  const meta = inspect(data);
+  modal(meta.title);
+  make(
+    content,
+    "p",
+    "",
+    data.size +
+      " files · Engine " +
+      meta.engineVersion +
+      " · Format " +
+      meta.formatVersion,
+  );
+  make(
+    content,
+    "p",
+    "",
+    "Starts at " +
+      meta.entry +
+      ". Opening reads the source only. Use Play only for projects you trust.",
+  );
+  if (meta.formatVersion !== 1) {
+    make(
+      content,
+      "p",
+      "warn",
+      "Unknown format. Read-only file listing. Your original ZIP is unchanged.",
+    );
+    make(content, "pre", "", [...data.keys()].join("\n"));
+    return;
+  }
+  try {
+    player(data, false);
+  } catch (e) {
+    make(content, "p", "warn", "Needs repair · " + e.message);
+  }
+  confirmBtn("Open for editing", () =>
+    install(data, meta, handle, disk, dirty),
+  );
+}
+async function loadZip(file, handle = null) {
+  const bytes = await getBytes(file);
+  const data = locateArchive(await processZip("unpack", bytes));
+  if (data.has("project.json")) return reviewArchive(data, handle, bytes);
+  const js = [...data.keys()].filter((k) => /\.m?js$/i.test(k));
+  if (!js.length) throw Error("No project.json or JavaScript entry found.");
+  modal("Set up this ZIP");
+  const title = field("Title", file.name.replace(/\.zip$/i, ""));
+  const entry = select(
+    "Startup module",
+    js.map((k) => [k, k]),
+    js.find((k) => /(^|\/)main\.js$/.test(k)) || js[0],
+  );
+  make(
+    content,
+    "p",
+    "",
+    "A new project.json will be added to a copy. The original stays untouched.",
+  );
+  confirmBtn("Review copy", () => {
+    data.set("project.json", metadata(title.value, entry.value));
+    reviewArchive(data, null, null, true);
+  });
+}
+async function exclusive(fn) {
+  if (busy) throw Error("A file operation is already running.");
+  busy = true;
+  try {
+    await fn();
+  } catch (e) {
+    if (e.name !== "AbortError") throw e;
+  } finally {
+    busy = false;
+  }
+}
+async function saveProject(as, download = false, draft = false) {
+  if (!workspace) return menu();
+  let w = workspace;
+  const invalid = [...files].find(([, f]) => f.ed.error);
+  if (invalid && !draft) {
+    modal("Save a repair copy?");
+    make(
+      content,
+      "p",
+      "",
+      "Syntax error in " +
+        invalid[0] +
+        ". Save all drafts separately without replacing the working ZIP.",
+    );
+    confirmBtn("Save Draft As…", () => saveProject(true, true, true));
+    return;
+  }
+  return exclusive(async () => {
+    const sourceData = w.data,
+      snap = snapshot();
+    const name = draft ? safeName(w.meta.title) + "-draft.zip" : w.name;
+    let handle = download ? null : as ? null : w.handle;
+    if (!download && !handle && window.showSaveFilePicker)
+      handle = await window.showSaveFilePicker({
+        suggestedName: name,
+        types: [
+          {
+            description: "Editable project",
+            accept: { "application/zip": [".zip"] },
+          },
+        ],
+      });
+    if (as && handle && w.handle && (await handle.isSameEntry(w.handle)))
+      throw Error("Choose a new file for Save As.");
+    if (handle && !handle.name.toLowerCase().endsWith(".zip"))
+      throw Error("Choose a ZIP destination.");
+    const original = handle
+      ? handle === w.handle
+        ? w.disk
+        : await getBytes(await handle.getFile())
+      : null;
+    status("Verifying " + name + "…");
+    const bytes = await processZip("pack", snap);
+    if (workspace !== w) throw Error("Active project changed.");
+    if (handle) {
+      if (!same(original, await getBytes(await handle.getFile()))) {
+        modal("File changed on disk");
+        make(
+          content,
+          "p",
+          "",
+          "The external ZIP differs from the version you opened. Your draft and the external ZIP are intact.",
+        );
+        btn(content, "Save As…", () => saveProject(true), "choice input");
+        btn(
+          content,
+          "Review disk copy",
+          async () => loadZip(await handle.getFile(), handle),
+          "choice logic",
+        );
+        return;
+      }
+      const writer = await handle.createWritable();
+      try {
+        await writer.write(bytes);
+        if (!same(original, await getBytes(await handle.getFile())))
+          throw Error("File changed during save. Use Save As.");
+        await writer.close();
+      } catch (e) {
+        await writer.abort().catch(() => {});
+        throw e;
+      }
+      if (!same(bytes, await getBytes(await handle.getFile())))
+        throw Error("Disk verification failed. Keep the recovery copy.");
+      w.handle = handle;
+      w.disk = bytes;
+      w.name = handle.name;
+    } else downloadFile(name, bytes);
+    if (!draft && !(download && w.handle)) {
+      for (let [path, f] of files)
+        if (snap.has(path)) f.baseline = decode(snap.get(path));
+      w.savedData = sourceData;
+      w.dirty = false;
+      if (!handle)
+        storeDraft("save", {
+          id: w.id,
+          title: w.meta.title,
+          time: Date.now(),
+          data: snap,
+        }).catch(() =>
+          status("Download requested. Recovery unavailable.", true),
+        );
+      else if (!changed()) storeDraft("delete", w.id).catch(() => {});
+    }
+    dialog.close();
+    sync(true);
+    status(
+      (handle ? "Saved and verified · " : "Download requested · ") +
+        (handle?.name || name) +
+        (changed() ? " · Newer edits remain" : ""),
+    );
+  });
+}
+async function openStudio() {
+  verifyScripts();
+  const w = workspace;
+  const html = await studioPreview(snapshot(), w.meta);
+  if (w !== workspace) throw Error("The project changed.");
+  modal("Studio · " + w.meta.title);
+  const info = make(
+    content,
+    "p",
+    "",
+    "Run with the current project. Edit a setting in the inspector to review its source change.",
+  );
+  const frame = make(content, "iframe", "gamepreview studioPreview");
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.title = "Runtime inspector";
+  const accept = btn(content, "Apply reviewed value", () => {}, "primary");
+  accept.hidden = true;
+  const onEdit = (e) => {
+    if (
+      !frame.isConnected ||
+      e.source !== frame.contentWindow ||
+      e.data?.type !== "inspector-change"
+    )
+      return;
+    accept.hidden = true;
+    const data = e.data;
+    const p = files.get(named("project.js")),
+      s = files.get(named("scripts.js"));
+    try {
+      if ([p, s].some((f) => f?.ed.error))
+        throw Error("Repair the draft in Code first.");
+      const edit = authoredEdit(p?.ed.doc, s?.ed.doc, data);
+      const target = edit.module === p?.ed.doc ? p : s;
+      info.textContent =
+        edit.scope +
+        " · " +
+        (data.script || data.id) +
+        " · " +
+        data.key +
+        " · " +
+        JSON.stringify(edit.previous) +
+        " → " +
+        JSON.stringify(data.value);
+      accept.hidden = false;
+      accept.onclick = () =>
+        safe(() => {
+          if (workspace !== w || target.ed.doc !== edit.module)
+            throw Error("Reopen Studio to review the latest revision.");
+          target.ed.set(edit.next);
+          dialog.close();
+          choose(target === p ? named("project.js") : named("scripts.js"));
+          if (target === p) switchView("code");
+          status("Applied " + data.key + " to the project draft");
+        });
+    } catch (err) {
+      info.textContent = err.message;
+    }
+  };
+  window.addEventListener("message", onEdit);
+  dialog.addEventListener(
+    "close",
+    () => window.removeEventListener("message", onEdit),
+    { once: true },
+  );
+  frame.srcdoc = html;
+}
+
+function verifyScripts() {
+  const bad = [...files].find(([, f]) => f.ed.error);
+  if (bad) throw Error("Repair " + bad[0] + " before running or exporting.");
+}
+function previewGame() {
+  verifyScripts();
+  const html = player(snapshot());
+  modal("Play · " + workspace.meta.title);
+  const frame = make(content, "iframe", "gamepreview");
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.title = "Game preview";
+  frame.srcdoc = sandbox(html);
+  frame.focus();
+}
+dialog.addEventListener("close", () => {
+  content.querySelector(".gamepreview")?.remove();
+});
+function exportGame() {
+  verifyScripts();
+  modal("Export Game");
+  const name = safeName(workspace.meta.title);
+  make(
+    content,
+    "p",
+    "",
+    "Export the current edits. Keep the editable project ZIP for future changes.",
+  );
+  btn(
+    content,
+    "Offline HTML · open directly",
+    () => {
+      downloadFile(name + "-play.html", player(snapshot()), "text/html");
+      dialog.close();
+      status("Download requested · Offline HTML");
+    },
+    "choice motion",
+  );
+  btn(
+    content,
+    "Web ZIP · extract and serve index.html",
+    () =>
+      exclusive(async () => {
+        const bytes = await processZip("pack", player(snapshot(), false));
+        downloadFile(name + "-web.zip", bytes);
+        dialog.close();
+        status("Download requested · Web ZIP");
+      }),
+    "choice media",
+  );
+}
+function assetDetails(path) {
+  const owner = workspace;
+  modal(path);
+  const refs = [];
+  let dynamic = false;
+  for (const [name, f] of files) {
+    if (f.ed.error) {
+      dynamic = true;
+      continue;
+    }
+    walk(f.ed.doc.ast, (n) => {
+      if (
+        n.type !== "CallExpression" ||
+        n.callee.property?.name !== "load" ||
+        !(
+          n.callee.object?.property?.name === "assets" ||
+          n.callee.object?.name === "assets"
+        )
+      )
+        return;
+      let arg = n.arguments[1];
+      if (typeof arg?.value !== "string") {
+        dynamic = true;
+        return;
+      }
+      if (arg.value === path || arg.value === "./" + path)
+        refs.push({ name, arg });
+    });
+  }
+  make(
+    content,
+    "p",
+    "",
+    refs.length +
+      " direct asset reference(s). Only literal assets.load paths are tracked. Check computed references before changing files.",
+  );
+  if (refs.length)
+    make(
+      content,
+      "pre",
+      "",
+      refs.map((r) => r.name + " · line " + r.arg.loc.start.line).join("\n"),
+    );
+  const input = make(content, "input");
+  input.type = "file";
+  input.onchange = () =>
+    safe(async () => {
+      if (!input.files.length) return;
+      const data = await getBytes(input.files[0]);
+      if (owner !== workspace || !input.isConnected) return;
+      workspace.data = new Map(workspace.data).set(path, data);
+      sync();
+      assets();
+    });
+  make(
+    content,
+    "p",
+    "",
+    "Choose a replacement above, or update the path below.",
+  );
+  if (!path.startsWith("assets/")) return;
+  const dest = field("Asset path", path);
+  btn(
+    content,
+    "Rename and update references",
+    () => {
+      if (dynamic)
+        throw Error(
+          "Resolve dynamic asset paths and syntax errors before renaming.",
+        );
+      if (
+        !dest.value.startsWith("assets/") ||
+        /\.m?js$/i.test(dest.value) ||
+        collision(snapshot(), dest.value)
+      )
+        throw Error("Choose an unused asset path inside assets/.");
+      const edits = [];
+      for (let [name, f] of files) {
+        const changes = refs
+          .filter((r) => r.name === name)
+          .map(({ arg }) => ({ ...arg, text: JSON.stringify(dest.value) }));
+        if (!changes.length) continue;
+        const source = patch(f.ed.source, changes);
+        read(source);
+        edits.push([f.ed, source]);
+      }
+      for (let [editor, value] of edits) editor.set(value);
+      workspace.data = new Map(workspace.data).set(
+        dest.value,
+        workspace.data.get(path),
+      );
+      workspace.data.delete(path);
+      sync();
+      assets();
+    },
+    "choice input",
+  );
+  if (!dynamic && !refs.length)
+    btn(
+      content,
+      "Remove unreferenced file",
+      () => {
+        if (
+          !confirm("Remove " + path + "? Check any indirect references first.")
+        )
+          return;
+        workspace.data = new Map(workspace.data);
+        workspace.data.delete(path);
+        sync();
+        assets();
+      },
+      "choice logic",
+    );
+}
+
+function assets() {
+  const owner = workspace;
+  modal("Project files");
+  const input = make(content, "input");
+  input.type = "file";
+  input.multiple = true;
+  make(
+    content,
+    "p",
+    "",
+    "Add resources under assets/. To replace a file, choose it in the list. Use JS controls for scripts.",
+  );
+  input.onchange = () =>
+    safe(async () => {
+      const copy = new Map(workspace.data);
+      for (let f of input.files) {
+        const name = "assets/" + f.name;
+        if (collision(copy, name) || files.has(name) || /\.m?js$/i.test(name))
+          throw Error("Already present or script · " + name);
+        copy.set(name, await getBytes(f));
+      }
+      if (workspace !== owner || !input.isConnected) return;
+      workspace.data = copy;
+      sync();
+      assets();
+    });
+  for (const path of [...snapshot().keys()].sort()) {
+    if (files.has(path))
+      btn(
+        content,
+        path,
+        () => {
+          dialog.close();
+          choose(path);
+          if (!ed.doc?.classes.length) switchView("code");
+        },
+        "choice motion",
+      );
+    else if (path === "project.json") make(content, "p", "", path);
+    else btn(content, path, () => assetDetails(path), "choice data");
+  }
+}
+function menu() {
+  modal("File");
+  if (workspace) {
+    make(
+      content,
+      "p",
+      "",
+      workspace.meta.title +
+        " · " +
+        workspace.name +
+        " · " +
+        (changed() ? "Unsaved changes" : "Current revision"),
+    );
+    btn(content, "Save Project", () => saveProject(false), "choice input");
+    btn(content, "Save Project As…", () => saveProject(true), "choice input");
+    btn(
+      content,
+      "Download ZIP copy",
+      () => saveProject(true, true),
+      "choice input",
+    );
+    btn(content, "Project files & assets", assets, "choice data");
+    btn(content, "Export Game…", exportGame, "choice media");
+  }
+  btn(
+    content,
+    "New Project…",
+    () => {
+      modal("New Project");
+      const name = field("Project title", "My Game");
+      const kind = select("Start from", [
+        ["blank", "Blank scene"],
+        ["demo", "Glass Harbor · platformer"],
+        ["second", "Catch · single module"],
+      ]);
+      confirmBtn(
+        "Create project",
+        () =>
+          exclusive(async () => {
+            const data = await starter(kind.value, name.value.trim());
+            install(data, inspect(data), null, null, true);
+          }),
+        name,
+      );
+    },
+    "choice event",
+  );
+  btn(content, "Open Project…", () => $("zipfile").click(), "choice motion");
+  if (window.showOpenFilePicker)
+    btn(
+      content,
+      "Open ZIP for local editing…",
+      () =>
+        exclusive(async () => {
+          const [handle] = await window.showOpenFilePicker({
+            types: [
+              {
+                description: "Project ZIP",
+                accept: { "application/zip": [".zip"] },
+              },
+            ],
+          });
+          await loadZip(await handle.getFile(), handle);
+        }),
+      "choice motion",
+    );
+  btn(
+    content,
+    "Recovery copies…",
+    async () => {
+      const list = await storeDraft("get");
+      modal("Recovery copies");
+      if (!list.length)
+        make(content, "p", "", "No local drafts on this browser.");
+      for (let item of list.sort((a, b) => b.time - a.time)) {
+        btn(
+          content,
+          item.title + " · " + new Date(item.time).toLocaleString(),
+          () => reviewArchive(item.data, null, null, true),
+          "choice input",
+        );
+        btn(
+          content,
+          "Delete this recovery copy",
+          async () => {
+            if (confirm("Delete the recovery copy for " + item.title + "?")) {
+              await storeDraft("delete", item.id);
+              menu();
+            }
+          },
+          "tiny",
+        );
+      }
+    },
+    "choice raw",
+  );
+}
+$("zipfile").onchange = () =>
+  safe(async () => {
+    const input = $("zipfile"),
+      f = input.files[0];
+    input.value = "";
+    if (f) await exclusive(() => loadZip(f));
+  });
+$("menu").onclick = () => safe(menu);
+$("studio").onclick = () => safe(openStudio);
+$("play").onclick = () => safe(previewGame);
+
 safe(async () => {
+  if (location.hash === "#project" || location.hash === "#file") {
+    const data = await starter("demo", "Glass Harbor");
+    install(data, inspect(data), null, null, false);
+    if (location.hash === "#file") menu();
+    return;
+  }
   for (let name of ["scripts.js", "project.js"]) {
     let response = await fetch("../demo/" + name);
     if (!response.ok)

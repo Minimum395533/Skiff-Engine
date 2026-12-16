@@ -1049,3 +1049,89 @@ dialog:has(.composer) {
 #content > .build {
   margin: 4px 0 10px;
 }
+.filebar {
+  grid-area: 1/1;
+  margin-left: 102px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.filebar button {
+  flex: none;
+}
+#play {
+  display: none;
+  color: var(--accent);
+}
+.inProject #play {
+  display: block;
+}
+#projectTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+dialog:has(.gamepreview) {
+  width: min(1000px, 96vw);
+}
+.gamepreview {
+  width: 100%;
+  height: min(69vh, 600px);
+  border: none;
+}
+@media (max-width: 1050px) {
+  #projectTitle {
+    display: none;
+  }
+}
+@media (max-width: 880px) {
+  header .logo {
+    font-size: 0;
+    gap: 0;
+  }
+  .filebar {
+    margin-left: 39px;
+  }
+  .commands {
+    gap: 2px;
+  }
+}
+@media (max-width: 520px) {
+  header .logo {
+    display: none;
+  }
+  .filebar {
+    margin: 0;
+    gap: 2px;
+  }
+  header button {
+    padding: 6px 5px;
+    font-size: 12px;
+  }
+  .commands {
+    gap: 1px;
+  }
+}
+#studio {
+  display: none;
+}
+.inProject #studio {
+  display: block;
+}
+dialog:has(.studioPreview) {
+  width: min(1580px, 98vw);
+  max-height: 96vh;
+}
+.studioPreview {
+  height: 68vh;
+}
+@media (max-width: 420px) {
+  .inProject #open {
+    display: none;
+  }
+  .inProject #save {
+    display: none;
+  }
+}

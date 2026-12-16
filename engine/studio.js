@@ -160,13 +160,34 @@ export function studio(g) {
               throw Error("Expected keyed variables");
             g.vars = v;
           } else n.edit(k, v);
+          if (
+            location.href === "about:srcdoc" &&
+            window.parent !== window &&
+            k !== "session" &&
+            typeof v !== "object"
+          )
+            window.parent.postMessage(
+              {
+                type: "inspector-change",
+                id: n.authored,
+                key: k,
+                value: v,
+                script: n.script,
+                scene: g.scene?.id,
+              },
+              "*",
+            );
           input.setCustomValidity("");
         });
       input.onkeydown = (e) => {
         if (e.key === "Enter") canvas.focus();
         if (e.key === "Escape") {
           input.value = pretty(n[k]);
-          canvas.focus();
+          if (
+            location.href !== "about:srcdoc" ||
+            navigator.userActivation?.isActive
+          )
+            canvas.focus();
         }
       };
     }
@@ -205,21 +226,28 @@ export function studio(g) {
   };
   $("pause").onclick = () => {
     g.paused ? g.resume() : g.pause();
-    canvas.focus();
+    if (location.href !== "about:srcdoc" || navigator.userActivation?.isActive)
+      canvas.focus();
   };
   $("step").onclick = () => {
     g.pause();
     guard(() => g.step());
-    canvas.focus();
+    if (location.href !== "about:srcdoc" || navigator.userActivation?.isActive)
+      canvas.focus();
   };
   $("scale").onchange = (e) => {
     g.scale = +e.target.value;
-    canvas.focus();
+    if (location.href !== "about:srcdoc" || navigator.userActivation?.isActive)
+      canvas.focus();
   };
   for (let k of ["paths", "physics"])
     $(k).onchange = (e) => {
       debug[k] = e.target.checked;
-      canvas.focus();
+      if (
+        location.href !== "about:srcdoc" ||
+        navigator.userActivation?.isActive
+      )
+        canvas.focus();
     };
   debug.pick = (p) => {
     let hit = g.physics.overlapPoint(p, { triggers: true }).at(-1);
@@ -258,6 +286,7 @@ export function studio(g) {
     $("feedback").textContent = "Saved on this browser.";
   }
   guard(() => {
+    if (window.parent !== window) return;
     let s = localStorage.getItem(storage);
     if (s) main.load(s);
   });
@@ -293,7 +322,8 @@ export function studio(g) {
   dialog.onclose = () => {
     capture = null;
     g.paused = previous;
-    canvas.focus();
+    if (location.href !== "about:srcdoc" || navigator.userActivation?.isActive)
+      canvas.focus();
   };
   $("reset").onclick = () => {
     capture = null;
@@ -341,7 +371,11 @@ export function studio(g) {
         button.setAttribute("aria-current", n === selected);
         button.onclick = () => {
           inspect(n);
-          canvas.focus();
+          if (
+            location.href !== "about:srcdoc" ||
+            navigator.userActivation?.isActive
+          )
+            canvas.focus();
         };
       }
       let chosen = nav.querySelector("[aria-current=true]");
@@ -400,6 +434,7 @@ export function studio(g) {
       );
     }
   };
-  canvas.focus();
+  if (location.href !== "about:srcdoc" || navigator.userActivation?.isActive)
+    canvas.focus();
   return mount(g, canvas, debug);
 }

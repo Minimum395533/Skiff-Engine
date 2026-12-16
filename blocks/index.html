@@ -12,7 +12,12 @@
         ><svg viewBox="0 0 32 32" width="30" fill="currentColor">
           <path d="M3 20 17 3v17zm17-11 9 11h-9zM2 23h28l-5 6H8z" /></svg
         >Skiff</a
-      ><span class="product">Blocks</span>
+      >
+      <div class="filebar">
+        <button id="menu">File ▾</button><button id="studio">Studio</button
+        ><button id="play">▶ Play</button><span id="projectTitle"></span
+        ><input hidden type="file" id="zipfile" accept=".zip" />
+      </div>
       <div id="views">
         <button data-view="blocks">Blocks</button
         ><button data-view="split" class="current">Split</button

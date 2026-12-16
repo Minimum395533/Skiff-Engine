@@ -2,6 +2,7 @@
   "type": "module",
   "scripts": {
     "test": "node tests/check.js",
-    "test:blocks": "node tests/blocks.js"
+    "test:blocks": "node tests/blocks.js",
+    "test:projects": "node tests/projects.js"
   }
 }
