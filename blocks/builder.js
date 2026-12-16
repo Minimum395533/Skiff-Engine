@@ -2,11 +2,7 @@
 // Templates here are editor-owned. Names and literal values are never evaluated.
 import { read, walk, slice, patch } from "./model.js";
 import { hooks } from "./catalog.js";
-const internal = new Set(
-  "this super arguments eval constructor prototype __proto__ entity game scene input physics enabled live active dead vars id type name call edit properties parent children script scope locks priority notify init on emit start stop reset tick walk getComponent addChild reparent destroy lock unlock world setPosition toWorld toLocal setVelocity addVelocity applyForce applyImpulse setPersistent attach validate schema root authored key".split(
-    " ",
-  ),
-);
+import { engineNames as internal } from "./diagnostics.js";
 export function checkName(name, field = false, cls) {
   if (
     !/^[a-zA-Z_$][\w$]*$/.test(name) ||
@@ -18,6 +14,23 @@ export function checkName(name, field = false, cls) {
   } catch {
     throw Error("Choose a different name. This one is reserved by JavaScript.");
   }
+  if (
+    !field &&
+    [
+      "String",
+      "Math",
+      "Boolean",
+      "Number",
+      "Infinity",
+      "NaN",
+      "undefined",
+    ].includes(name)
+  )
+    throw Error(
+      "Error · Choose a different name. " +
+        name +
+        " is used by generated blocks.",
+    );
   if (
     field &&
     (internal.has(name) ||
@@ -87,7 +100,7 @@ export function symbols(doc, cls, pos) {
         continue;
       vars.set(v.name, {
         title: "Local · " + v.name,
-        writable: d.kind !== "const",
+        writable: d.kind !== "const" && scope.type !== "for",
       });
     }
   }
@@ -232,7 +245,25 @@ export function vocabulary(doc, cls, pos, manifest = {}) {
     "Contact normal": "hit.normal",
     "Own collider": "hit.self",
   })) {
-    if (path.startsWith("hit.") && !vars.has("hit")) continue;
+    if (path.startsWith("hit.")) {
+      const method = cls.body.body.find((n) => n.start <= pos && n.end > pos);
+      const param = method?.value?.params?.[0];
+      if (
+        ![
+          "onLand",
+          "onCollisionEnter",
+          "onCollisionStay",
+          "onCollisionExit",
+        ].includes(method?.key?.name) ||
+        param?.name !== "hit" ||
+        doc.scopes?.scopes
+          .filter((s) => s.block.start <= pos && s.block.end > pos)
+          .reverse()
+          .find((s) => s.set.has("hit"))
+          ?.set.get("hit")?.identifiers[0] !== param
+      )
+        continue;
+    }
     add("Game", label, path, [], "value", label === "Facing");
   }
   for (let key of "vx vy ax ay x y rotation gravityScale physicsEnabled grounded touchingCeiling touchingWallLeft touchingWallRight world children id tags dead active".split(
@@ -359,12 +390,15 @@ export function vocabulary(doc, cls, pos, manifest = {}) {
     for (let entry of entries.split(" ")) {
       let [, key, args, result] = entry.match(/^(\w+)\((.*?)\)(\*?)$/);
       let slots = args ? args.split(",") : [];
+      const call =
+        owner + "." + key + "(" + slots.map(() => "@").join(", ") + ")";
+      const guard = !result && !receiver.startsWith("this");
       add(
         "API · " + receiver,
         receiver.replace(/^this\./, "") + " · " + key,
-        owner + "." + key + "(" + slots.map(() => "@").join(", ") + ")",
+        guard ? "if (" + owner + ") {\n  " + call + ";\n}" : call,
         slots,
-        result ? "both" : "command",
+        result ? "both" : guard ? "statement" : "command",
       );
     }
   }

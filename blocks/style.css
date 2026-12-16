@@ -1049,3 +1049,36 @@ dialog:has(.composer) {
 #content > .build {
   margin: 4px 0 10px;
 }
+
+#diagnostics {
+  display: block;
+  flex: none;
+  font-size: 12px;
+  padding: 3px 8px;
+  font-weight: 650;
+  color: var(--level, var(--accent));
+}
+[data-level="Error"] {
+  --level: #ff9d94;
+}
+[data-level="Warning"] {
+  --level: #ffcf73;
+}
+[data-level="Suggestion"] {
+  --level: #8acbff;
+}
+.diagnostic {
+  border-left: 4px solid var(--level);
+}
+.diagnostic strong {
+  color: var(--level);
+}
+#status {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  footer {
+    padding: 0 6px;
+    gap: 5px;
+  }
+}

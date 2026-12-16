@@ -220,7 +220,7 @@ export const actions = [
   [
     "media",
     "Play a sound",
-    'this.entity.getComponent("AudioPlayer").play();',
+    'if (this.entity.getComponent("AudioPlayer")) {\n  this.entity.getComponent("AudioPlayer").play();\n}',
     "Requires an AudioPlayer child.",
   ],
   [
@@ -316,7 +316,7 @@ export const actions = [
   [
     "media",
     "Set a tile",
-    'this.scene.get("map").set(0, 0, 1);',
+    'if (this.scene.get("map")) {\n  this.scene.get("map").set(0, 0, 1);\n}',
     "Requires a map and a tile type 1.",
   ],
   [

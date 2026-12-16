@@ -1,3 +1,4 @@
+import { diagnose, validateEdit, removeStatement } from "./diagnostics.js";
 import {
   checkName,
   freshTemplate,
@@ -57,8 +58,10 @@ async function safe(fn) {
   try {
     await fn();
   } catch (e) {
-    if (dialog.open) $("error").textContent = e.message;
-    else status(e.message, true);
+    if (dialog.open) {
+      $("error").textContent = e.message;
+      $("error").scrollIntoView({ block: "nearest" });
+    } else status(e.message, true);
   }
 }
 function modal(title) {
@@ -141,7 +144,87 @@ function choose(name) {
   $("scroll").scrollTop = 0;
 }
 $("file").onchange = (e) => choose(e.target.value);
+const checkCache = new WeakMap();
+function checks(editor) {
+  if (editor.error)
+    return [
+      {
+        rule: "syntax",
+        severity: 0,
+        level: "Error",
+        message: editor.error.message,
+        line: editor.error.loc?.line || 1,
+        start: editor.error.pos || 0,
+      },
+    ];
+  if (!checkCache.has(editor.doc))
+    checkCache.set(editor.doc, diagnose(editor.doc));
+  return checkCache.get(editor.doc);
+}
+function findings() {
+  return [...files]
+    .flatMap(([name, f]) => checks(f.ed).map((issue) => ({ ...issue, name })))
+    .sort((a, b) => a.severity - b.severity);
+}
+function updateChecks() {
+  const all = findings();
+  const b = $("diagnostics");
+  b.dataset.level = all[0]?.level || "Clear";
+  const counts = ["Error", "Warning", "Suggestion"]
+    .map((label, i) => {
+      const n = all.filter((x) => x.severity === i).length;
+      return n ? n + " " + label + (n === 1 ? "" : "s") : "";
+    })
+    .filter(Boolean);
+  b.title = counts.join(" · ") || "No known issues in open modules";
+  b.textContent = counts[0]
+    ? counts[0] + (counts.length > 1 ? " +" : "")
+    : "✓ Checks";
+  b.setAttribute("aria-label", "Diagnostics · " + b.title);
+}
+$("diagnostics").onclick = () =>
+  safe(() => {
+    modal("Diagnostics");
+    make(
+      content,
+      "p",
+      "",
+      "Errors block unsafe edits. Warnings flag possible gameplay problems. Suggestions are optional. Select a finding to see the code.",
+    );
+    const all = findings();
+    if (!all.length)
+      make(
+        content,
+        "p",
+        "",
+        "No known issues in open modules. Test your game to check runtime behavior.",
+      );
+    for (const d of all) {
+      const b = btn(
+        content,
+        "",
+        () => {
+          dialog.close();
+          if (file !== files.get(d.name)) choose(d.name);
+          switchView("code");
+          const pos = ed.source
+            .slice(0, d.start)
+            .replace(/\r\n?/g, "\n").length;
+          code.focus();
+          code.setSelectionRange(pos, pos);
+          cursor();
+          code.scrollTop = Math.max(0, (d.line - 4) * 22);
+        },
+        "choice diagnostic",
+      );
+      b.dataset.level = d.level;
+      make(b, "strong", "", d.level + " · " + d.name + " · line " + d.line);
+      make(b, "small", "", d.message);
+    }
+  });
+
 function sync(typing = false) {
+  updateChecks();
   if (!typing) {
     code.value = ed.source;
     code.scrollLeft = 0;
@@ -193,16 +276,20 @@ function sync(typing = false) {
   if (ed.error) status("Blocks paused · " + ed.error.message, true);
   else
     status(
-      "●  In sync   ·   " +
+      (checks(ed).some((d) => !d.severity)
+        ? "Check errors · "
+        : "●  In sync   ·   ") +
         opaque +
         " JavaScript card" +
         (opaque === 1 ? "" : "s") +
         " in selection",
+      checks(ed).some((d) => !d.severity),
     );
   if (!typing) locate(current() || d?.ast);
   else paint();
 }
 function setSource(s, sel = selected) {
+  validateEdit(ed.doc, s);
   ed.set(s, rev);
   selected = sel;
   dialog.close();
@@ -1322,7 +1409,12 @@ function commands(n, body, hook) {
         "choice logic",
       );
   btn(content, "Insert before", () => palette("", body, n), "choice input");
-  btn(content, "Delete this statement", () => replace(n, ""), "choice data");
+  btn(
+    content,
+    "Delete this statement",
+    () => setSource(removeStatement(ed.doc, body, n)),
+    "choice data",
+  );
 }
 function group(tone, title, n, sub = "") {
   let box = tag(div($("board"), "group " + tone), n),
@@ -1711,6 +1803,23 @@ function palette(groupKey = "", body, anchor, preset) {
           },
         ])
       : insertIn(ed.doc, b, s);
+    const inserted = read(next);
+    let retained = false;
+    const slot = anchor ? b.body.indexOf(anchor) : b.body.length;
+    walk(inserted.ast, (x) => {
+      if (x.start !== b.start || x.type !== "BlockStatement") return;
+      const added = x.body.length - b.body.length;
+      retained =
+        added > 0 &&
+        b.body.every(
+          (old, i) =>
+            text(old) === slice(next, x.body[i < slot ? i : i + added]),
+        );
+    });
+    if (!retained)
+      throw Error(
+        "Error · Inserting here changes the surrounding statements. Check semicolons in Code.",
+      );
     activeMethod = methods[where.value].key.name;
     setSource(next);
     let target = current().body.body.find((n) => n.key.name === activeMethod);
@@ -2557,6 +2666,7 @@ $("help").onclick = () => {
   modal("Working in Skiff Blocks");
   for (let line of [
     "Pick a behavior, then click a value to edit it. On wide screens drag a block from the palette to the purple line. Escape cancels. Use + Add block inside an event to search for actions. Click ••• to move or remove a statement.",
+    "Open Checks in the footer to review errors, warnings and suggestions across modules.",
     "Click source text to find its block. Click a card to locate its source. JS cards keep unsupported syntax verbatim. Syntax errors pause block editing until fixed.",
     "Ctrl / ⌘ Z undoes in the current module. Shift Z redoes with the same modifier. Ctrl / ⌘ S saves it. Use Tab and Enter to select controls.",
     "The demo opens as local drafts. Save JS downloads the current file. Replace your own demo copy and reload the game to test it. Open for local editing can write to a file you select on supported browsers.",
