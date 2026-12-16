@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Skiff · Platformer engine</title
+  ><link rel="stylesheet" href="./engine/studio.css" />
+  <body>
+    <header>
+      <strong
+        ><svg viewBox="0 0 32 32" width="30" fill="#83e7cb">
+          <path d="M3 20 17 3v17zm17-11 9 11h-9zM2 23h28l-5 6H8z" /></svg
+        >Skiff</strong
+      ><span class="sep">/</span> <span>Glass Harbor</span>
+      <div class="tools">
+        <button id="pause">Ⅱ　Pause</button><button id="step">▷│ Step</button
+        ><select title="Time scale" id="scale">
+          <option value=".25">0.25×</option>
+          <option value=".5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+        </select>
+      </div>
+      <small id="status"></small>
+    </header>
+    <main>
+      <aside>
+        <h2>Scene tree <small id="count"></small></h2>
+        <nav id="tree"></nav>
+      </aside>
+      <section>
+        <div class="bar">
+          <b id="level"></b
+          ><label><input type="checkbox" id="physics" /> Physics</label
+          ><label><input type="checkbox" id="paths" /> Paths</label>
+        </div>
+        <canvas tabindex="0" aria-label="Game viewport"></canvas>
+        <div id="help">
+          <span><kbd>WASD</kbd> Move / aim</span
+          ><span><kbd id="jumpKeys">Space</kbd> Jump</span
+          ><span><kbd id="dashKeys">Shift</kbd> Dash</span>
+        </div>
+        <div class="dock">
+          <div class="bar">
+            <b>Input</b><button id="bind">Edit bindings</button>
+          </div>
+          <div id="actions"></div>
+          <div class="bar"><b>Console</b><small id="stats"></small></div>
+          <pre id="logs"></pre>
+        </div>
+      </section>
+      <aside>
+        <h2>Inspector <small>Runtime</small></h2>
+        <article id="inspect"></article>
+        <footer>
+          <button id="save">↓　Export configuration</button>
+          <p>Edits apply to this session only.</p>
+        </footer>
+      </aside>
+    </main>
+    <dialog>
+      <form method="dialog">
+        <h2>Input bindings</h2>
+        <p>
+          Choose an action and press a key or controller button. Vector controls
+          use the JSON field below.
+        </p>
+        <div id="profiles"></div>
+        <p id="feedback"></p>
+        <button type="button" id="reset">Restore defaults</button>
+        <button>Done</button>
+      </form>
+    </dialog>
+    <script type="module" src="./demo/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html><meta charset="utf-8" /><title>Skiff benchmark</title
+><canvas width="800" height="450"></canvas>
+<pre>Running two samples…</pre>
+<script type="module">
+  import { Game } from "../engine/game.js";
+  import { render } from "../engine/view.js";
+  import { art } from "../demo/art.js";
+  async function sample() {
+    const g = new Game();
+    art(g.assets);
+    g.assets.add("idle", {
+      idle: {
+        loop: true,
+        fps: 6,
+        frames: [{ sheet: [0, 0, 24, 24] }, { sheet: [24, 0, 24, 24] }],
+      },
+    });
+    g.load("bench", {
+      schemaVersion: 1,
+      nodes: [{ id: "root", type: "Node" }],
+    });
+    g.switchScene("bench");
+    for (let i = 0; i < 120; i++) {
+      let moving = i >= 100;
+      let b = g.root.addChild(
+        g.create("PhysicsBody2D", "body" + i, {
+          x: (i % 20) * 40 + 5,
+          y: moving ? 35 : 210 + Math.floor(i / 20) * 40,
+          mode: moving ? "dynamic" : "static",
+          restitution: 0.99,
+        }),
+      );
+      b.addChild(
+        g.create("Collider2D", "shape", { w: moving ? 24 : 40, h: 24 }),
+      );
+      b.addChild(
+        moving
+          ? g.create("AnimatedSprite2D", "pilot", {
+              w: 24,
+              h: 24,
+              clips: "idle",
+              clip: "idle",
+              asset: "pilot",
+            })
+          : g.create("Sprite2D", "tile", { w: 40, h: 24, asset: "block" }),
+      );
+    }
+    let start,
+      ms = 0,
+      frames = 0,
+      steps = 0,
+      last;
+    for (let i = 0; i <= 150; i++) {
+      let now = await new Promise(requestAnimationFrame);
+      if (i === 30) start = now;
+      let before = g.time;
+      g.frame(last ? (now - last) / 1000 : 1 / 60);
+      last = now;
+      if (i > 30 && g.time > before) {
+        ms += g.ms;
+        steps++;
+      }
+      render(g, document.querySelector("canvas"));
+    }
+    return {
+      fps: 120000 / (last - start),
+      fixedMs: ms / steps,
+      dropped: g.dropped,
+      shapes: g.physics.shapes.length,
+    };
+  }
+  document.querySelector("pre").textContent = JSON.stringify([
+    await sample(),
+    await sample(),
+  ]);
+</script>

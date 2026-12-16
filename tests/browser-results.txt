@@ -1,0 +1,8 @@
+Linux-6.18.64-x86_64-with-glibc2.41 158.0.8127.0
+PASS 32: runtime edit, export, step, overlays, animation and input
+PASS saved binding and relaunch
+at step 786
+Scene  /  dusk {"shards":2,"facing":1}
+PASS browser keyboard route
+PASS 37: HTMLAudioElement state and volume
+41 [{"fps":58.53944094833894,"fixedMs":5.9616071428588056,"dropped":0,"shapes":120},{"fps":59.50609937518595,"fixedMs":2.720833333339154,"dropped":0,"shapes":120}]

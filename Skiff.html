@@ -1,0 +1,2880 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Skiff · Platformer engine</title
+  ><style>* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #101217;
+  color: #ebedf4;
+  font: 14px system-ui;
+  --line: #30333f;
+  --mint: #88e8cc;
+  --muted: #a0a7bb;
+  color-scheme: dark;
+}
+header,
+.bar,
+h2,
+#help,
+strong,
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  height: 64px;
+  background: #1b1e26;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--line);
+}
+strong {
+  font-size: 23px;
+  letter-spacing: -1px;
+}
+.sep {
+  color: #666d81;
+  margin: 0 6px;
+}
+.tools {
+  margin: auto;
+  gap: 6px;
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  border: 1px solid #383d4a;
+  background: #252936;
+  color: inherit;
+  border-radius: 6px;
+  min-width: 0;
+  padding: 7px 10px;
+  accent-color: var(--mint);
+}
+button,
+select,
+label {
+  cursor: pointer;
+}
+button:hover {
+  background: #383f50;
+}
+input:focus,
+textarea:focus {
+  outline: 1px solid var(--mint);
+}
+#pause {
+  color: #122420;
+  background: var(--mint);
+  font-weight: 650;
+}
+#status {
+  color: var(--mint);
+  min-width: 150px;
+  text-align: right;
+}
+main {
+  display: grid;
+  grid-template-columns: clamp(200px, 17vw, 290px) minmax(0, 1fr) clamp(
+      270px,
+      21vw,
+      370px
+    );
+  height: calc(100dvh - 64px);
+}
+aside {
+  background: #191c24;
+  border-inline: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+h2,
+.bar {
+  font-size: 14px;
+  margin: 0;
+  padding: 16px 18px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+}
+h2 small,
+b + button,
+.bar small,
+.bar b + label {
+  margin-left: auto;
+}
+small,
+kbd,
+pre,
+textarea,
+article input,
+code {
+  font:
+    12px ui-monospace,
+    monospace;
+}
+small,
+p,
+label,
+#help {
+  color: var(--muted);
+}
+nav,
+article,
+section {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+nav {
+  padding: 8px;
+}
+nav button {
+  background: none;
+  border: none;
+  text-align: left;
+  display: block;
+  width: 100%;
+  padding: 6px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+nav i {
+  display: inline-block;
+  width: 23px;
+  color: #aba2ff;
+  font: 16px monospace;
+}
+nav button[aria-current="true"] {
+  color: var(--mint);
+  background: #24413f;
+}
+nav button.off {
+  opacity: 0.5;
+}
+section {
+  padding: 0 20px 16px;
+}
+.bar {
+  padding: 10px 0;
+  border: 0;
+}
+label {
+  font-size: 13px;
+}
+canvas {
+  display: block;
+  width: 100%;
+  background: #141724;
+  outline: 0;
+  border-radius: 8px;
+  image-rendering: pixelated;
+}
+#help {
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: 12px;
+  padding: 16px 0;
+  gap: 20px;
+}
+kbd {
+  display: inline-block;
+  color: #e1e3ee;
+  border-radius: 4px;
+  background: #272b35;
+  padding: 4px 7px;
+  margin-right: 4px;
+}
+.dock {
+  border-top: 1px solid var(--line);
+}
+#actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#actions div {
+  background: #1c2029;
+  border: 1px solid var(--line);
+  flex: auto;
+  border-radius: 6px;
+  padding: 10px;
+}
+code {
+  color: var(--mint);
+  display: block;
+  margin-top: 5px;
+}
+#logs {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #c3c9db;
+  line-height: 1.6;
+  margin: 0;
+  max-height: 140px;
+  overflow: auto;
+}
+article {
+  flex: 1;
+  padding: 16px;
+}
+h3 {
+  margin: 0 0 4px;
+  font-size: 19px;
+}
+article p {
+  margin: 6px 0 14px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+article label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+article input:not([type="checkbox"]),
+article select {
+  width: 47%;
+}
+input[readonly] {
+  background: transparent;
+  border-color: transparent;
+  color: #bcb8f7;
+}
+footer {
+  border-top: 1px solid var(--line);
+  padding: 14px;
+  text-align: center;
+}
+footer button {
+  width: 100%;
+}
+footer p {
+  font-size: 12px;
+  margin-bottom: 0;
+}
+dialog {
+  border: 1px solid #474d5f;
+  background: #191d27;
+  color: inherit;
+  border-radius: 12px;
+  width: min(500px, 95vw);
+  padding: 24px;
+}
+dialog::backdrop {
+  background: #080a12bb;
+}
+dialog h2 {
+  padding: 0;
+  font-size: 19px;
+}
+textarea {
+  width: 100%;
+  height: 72px;
+  resize: vertical;
+  margin: 8px 0;
+}
+#feedback {
+  color: var(--mint);
+}
+@media (max-width: 960px) {
+  main {
+    grid-template-columns: 1fr 1fr;
+    height: auto;
+  }
+  section {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+  aside {
+    height: 560px;
+  }
+  header {
+    padding: 8px;
+    gap: 5px;
+  }
+  header span,
+  #status {
+    display: none;
+  }
+  #stats {
+    font-size: 10px;
+  }
+  .tools {
+    margin-right: 0;
+  }
+}
+@media (max-width: 540px) {
+  main {
+    display: block;
+  }
+  aside {
+    height: 400px;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+  }
+  section {
+    order: -1;
+    padding: 0 10px 14px;
+  }
+  #help {
+    gap: 5px;
+  }
+  header button {
+    font-size: 12px;
+  }
+}
+</style>
+  <body>
+    <header>
+      <strong
+        ><svg viewBox="0 0 32 32" width="30" fill="#83e7cb">
+          <path d="M3 20 17 3v17zm17-11 9 11h-9zM2 23h28l-5 6H8z" /></svg
+        >Skiff</strong
+      ><span class="sep">/</span> <span>Glass Harbor</span>
+      <div class="tools">
+        <button id="pause">Ⅱ　Pause</button><button id="step">▷│ Step</button
+        ><select title="Time scale" id="scale">
+          <option value=".25">0.25×</option>
+          <option value=".5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+        </select>
+      </div>
+      <small id="status"></small>
+    </header>
+    <main>
+      <aside>
+        <h2>Scene tree <small id="count"></small></h2>
+        <nav id="tree"></nav>
+      </aside>
+      <section>
+        <div class="bar">
+          <b id="level"></b
+          ><label><input type="checkbox" id="physics" /> Physics</label
+          ><label><input type="checkbox" id="paths" /> Paths</label>
+        </div>
+        <canvas tabindex="0" aria-label="Game viewport"></canvas>
+        <div id="help">
+          <span><kbd>WASD</kbd> Move / aim</span
+          ><span><kbd id="jumpKeys">Space</kbd> Jump</span
+          ><span><kbd id="dashKeys">Shift</kbd> Dash</span>
+        </div>
+        <div class="dock">
+          <div class="bar">
+            <b>Input</b><button id="bind">Edit bindings</button>
+          </div>
+          <div id="actions"></div>
+          <div class="bar"><b>Console</b><small id="stats"></small></div>
+          <pre id="logs"></pre>
+        </div>
+      </section>
+      <aside>
+        <h2>Inspector <small>Runtime</small></h2>
+        <article id="inspect"></article>
+        <footer>
+          <button id="save">↓　Export configuration</button>
+          <p>Edits apply to this session only.</p>
+        </footer>
+      </aside>
+    </main>
+    <dialog>
+      <form method="dialog">
+        <h2>Input bindings</h2>
+        <p>
+          Choose an action and press a key or controller button. Vector controls
+          use the JSON field below.
+        </p>
+        <div id="profiles"></div>
+        <p id="feedback"></p>
+        <button type="button" id="reset">Restore defaults</button>
+        <button>Done</button>
+      </form>
+    </dialog>
+    <script>(() => {
+  var __defProp = Object.defineProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+
+  // engine/node.js
+  var point = (x, y) => ({ x, y });
+  var rot = (p, a) => {
+    let c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180);
+    return point(p.x * c - p.y * s, p.x * s + p.y * c);
+  };
+  function check(v, d, key) {
+    let valid = {
+      number: Number.isFinite(v),
+      integer: Number.isInteger(v),
+      boolean: typeof v === "boolean",
+      string: typeof v === "string",
+      enum: d.choices?.includes(v),
+      vector2: Number.isFinite(v?.x) && Number.isFinite(v?.y),
+      node: v instanceof Node && !v.dead,
+      asset: typeof v === "string",
+      object: v && typeof v === "object"
+    }[d.type];
+    if (!valid || v < d.min || v > d.max)
+      throw Error(
+        key + " requires " + d.type + " " + (d.choices?.join("/") || [d.min, d.max].join("\u2026"))
+      );
+  }
+  var defaults = {
+    x: 0,
+    y: 0,
+    sx: 1,
+    sy: 1,
+    rotation: 0,
+    enabled: true,
+    priority: 0,
+    vars: {},
+    tags: [],
+    mode: "static",
+    vx: 0,
+    vy: 0,
+    ax: 0,
+    ay: 0,
+    fx: 0,
+    fy: 0,
+    gravityScale: 1,
+    mass: 1,
+    restitution: 0,
+    groundFriction: 0,
+    airFriction: 0,
+    maxVx: Number.MAX_VALUE,
+    maxVy: Number.MAX_VALUE,
+    physicsEnabled: true,
+    inherit: false,
+    w: 16,
+    h: 16,
+    kind: "solid",
+    layer: 1,
+    mask: -1,
+    context: "main",
+    duration: 1,
+    repeat: false,
+    running: false,
+    visible: true,
+    flipX: false,
+    flipY: false,
+    opacity: 1,
+    z: 0,
+    zoom: 1,
+    smoothing: 0,
+    speed: 1,
+    loop: false,
+    volume: 1,
+    channel: "effects",
+    points: [],
+    absolute: false,
+    states: {},
+    transitions: [],
+    cellW: 16,
+    cellH: 16,
+    cells: [],
+    tiles: {},
+    direction: { x: 1, y: 0 },
+    distance: 100
+  };
+  var rules = {
+    mode: {
+      choices: ["static", "dynamic", "kinematic", "once", "loop", "pingpong"]
+    },
+    kind: { choices: ["solid", "trigger", "oneWay"] },
+    channel: { choices: ["music", "effects"] }
+  };
+  var Node = class {
+    constructor() {
+      this.children = [];
+      this.ignore = /* @__PURE__ */ new Set();
+      this.locks = /* @__PURE__ */ new Map();
+      this.dead = false;
+      this.clearContacts();
+    }
+    init(game, type, name, props) {
+      this.game = game;
+      this.type = type;
+      this.name = name;
+      this.id = ++game.uid;
+      this.isShape = ["Collider2D", "Trigger2D"].includes(type);
+      this.schema = {};
+      let groups = {
+        PhysicsBody2D: "mode vx vy ax ay fx fy gravityScale mass groundFriction airFriction maxVx maxVy restitution physicsEnabled inherit",
+        Collider2D: "w h kind layer mask",
+        Trigger2D: "w h kind layer mask",
+        InputController: "context",
+        Timer: "duration repeat running",
+        Sprite2D: "w h visible flipX flipY opacity z",
+        AnimatedSprite2D: "w h visible flipX flipY opacity z speed running loop states transitions",
+        Camera2D: "zoom smoothing",
+        Path2D: "points absolute",
+        PathFollower2D: "running speed mode distance",
+        Node2D: "physicsEnabled",
+        Node: "physicsEnabled",
+        Raycast2D: "direction distance",
+        Tilemap2D: "cellW cellH cells tiles z visible",
+        AudioPlayer: "volume loop channel"
+      };
+      let base = {};
+      for (let k of ("x y sx sy rotation enabled priority vars tags opacity " + (groups[type] || "")).split(" "))
+        if (k) base[k] = defaults[k];
+      if (type === "ScriptNode") {
+        for (let k of Object.keys(this.constructor.properties || {}))
+          if (!["enabled", "priority", "vars", "tags"].includes(k))
+            delete base[k];
+      }
+      if (type === "Trigger2D") base.kind = "trigger";
+      if (type === "PathFollower2D") base.mode = "once";
+      for (let [k, v] of Object.entries(base)) {
+        let d = { type: typeof v };
+        if (rules[k]) d = { type: "enum", ...rules[k] };
+        if (["layer", "mask", "cellW", "cellH"].includes(k)) d.type = "integer";
+        if (["w", "h", "mass", "zoom", "cellW", "cellH"].includes(k))
+          d.min = 1e-9;
+        if ([
+          "duration",
+          "groundFriction",
+          "airFriction",
+          "maxVx",
+          "maxVy",
+          "smoothing",
+          "speed"
+        ].includes(k))
+          d.min = 0;
+        if (["opacity", "restitution", "volume"].includes(k))
+          Object.assign(d, { min: 0, max: 1 });
+        this.define(k, d, structuredClone(v));
+      }
+      let optional = {
+        PathFollower2D: ["path"],
+        Camera2D: ["target", "bounds"],
+        PhysicsBody2D: ["gravity"],
+        Sprite2D: ["asset", "sheet"],
+        AnimatedSprite2D: ["asset", "sheet", "clips", "frame", "clip", "state"],
+        Raycast2D: ["filter"],
+        AudioPlayer: ["asset"]
+      };
+      for (let k of ["key", ...optional[type] || []])
+        this.schema[k] = {
+          type: ["path", "target"].includes(k) ? "node" : ["asset", "clips"].includes(k) ? "asset" : ["clip", "state", "key", "source"].includes(k) ? "string" : k === "frame" ? "integer" : k === "gravity" ? "vector2" : "object"
+        };
+      for (let [k, d] of Object.entries(this.constructor.properties || {})) {
+        if (k in this || k === "key")
+          throw Error(name + " reserved property " + k);
+        this.define(
+          k,
+          d,
+          structuredClone(d.default),
+          k in props || ["node", "asset"].includes(d.type)
+        );
+      }
+      for (let [k, v] of Object.entries(props)) this.edit(k, v);
+      return this;
+    }
+    define(k, d, value, skip) {
+      this.schema[k] = d;
+      if (!skip) check(value, d, this.name + "." + k);
+      Object.defineProperty(this, k, {
+        enumerable: true,
+        get: () => value,
+        set: (v) => {
+          check(v, d, this.name + "." + k);
+          if (d.type === "asset") this.game.assets.get(v);
+          if (k === "context" && this.type === "InputController") {
+            if (!this.game.inputs[v]) throw Error("Missing input context " + v);
+            if (this.active && value !== v) this.game.inputs[v].clear();
+          }
+          if (k === "mode" && this.type !== "ScriptNode" && this.type === "PathFollower2D" !== ["once", "loop", "pingpong"].includes(v))
+            throw Error("Invalid mode for " + this.name);
+          if (["rotation", "sx", "sy"].includes(k) && v !== defaults[k] && (this.isShape || this.type === "PhysicsBody2D" || this.children.some(
+            (c) => c.walk().some((m) => m.type === "PhysicsBody2D")
+          )))
+            throw Error("Physics requires unrotated unit scale: " + this.name);
+          if (k === "vars" && (Array.isArray(v) || !v || typeof v !== "object"))
+            throw Error("Variables require a keyed object");
+          if (k === "tags" && !Array.isArray(v))
+            throw Error("Tags require an array");
+          if (k === "mode" && this.type === "PhysicsBody2D" && v !== "kinematic" && this.getComponent("PathFollower2D"))
+            throw Error("Path owner must stay kinematic");
+          if (k === "enabled" && !v && this.live) this.game.release(this);
+          value = v;
+        }
+      });
+    }
+    edit(k, v) {
+      let d = this.schema[k];
+      if (!Object.hasOwn(this.schema, k))
+        throw Error(this.name + " unknown property " + k);
+      if (d.type === "node" && typeof v === "string") v = this.scope.get(v);
+      check(v, d, this.name + "." + k);
+      if (d.type === "asset") this.game.assets.get(v);
+      if (k === "context" && this.type === "InputController" && !this.game.inputs[v])
+        throw Error("Missing context " + v);
+      if (k === "mode" && this.type !== "ScriptNode" && this.type === "PathFollower2D" !== ["once", "loop", "pingpong"].includes(v))
+        throw Error("Wrong mode for " + this.name);
+      if (this.isShape && ["rotation", "sx", "sy"].includes(k) && v !== defaults[k])
+        throw Error("Unsupported collider transform " + this.name);
+      if (k === "key" && this.active) return this.setPersistent(v);
+      if (k === "path" && this.type === "PathFollower2D" && v.type !== "Path2D")
+        throw Error(this.name + " requires Path2D");
+      if (k === "gravity" || k === "bounds" || k === "direction")
+        v = structuredClone(v);
+      this[k] = v;
+    }
+    get scene() {
+      if (this.dead) return null;
+      return this.parent?.scene || this.rootScene;
+    }
+    get active() {
+      return !this.dead && this.enabled && (this.parent ? this.parent.active : this === this.game.root);
+    }
+    get entity() {
+      return this.type === "ScriptNode" ? this.parent : this;
+    }
+    get input() {
+      return this.game.inputs[this.entity.getComponent("InputController")?.context || "main"].values;
+    }
+    get physics() {
+      return this.game.physics;
+    }
+    get world() {
+      return this.toWorld(point(0, 0));
+    }
+    toWorld(p) {
+      let r = rot(point(p.x * this.sx, p.y * this.sy), this.rotation), q = point(r.x + this.x, r.y + this.y);
+      return this.parent ? this.parent.toWorld(q) : q;
+    }
+    toLocal(p) {
+      let r = this.parent ? this.parent.toLocal(p) : p, q = rot(point(r.x - this.x, r.y - this.y), -this.rotation);
+      if (!this.sx || !this.sy) throw Error("Singular scale");
+      return point(q.x / this.sx, q.y / this.sy);
+    }
+    setPosition(x, y) {
+      if (!Number.isFinite(x) || !Number.isFinite(y))
+        throw Error(this.name + " invalid position");
+      let p = this.parent ? this.parent.toLocal(point(x, y)) : point(x, y);
+      this.x = p.x;
+      this.y = p.y;
+    }
+    setVelocity(x, y) {
+      if (!Number.isFinite(x) || !Number.isFinite(y))
+        throw Error(this.name + " invalid velocity");
+      this.vx = x;
+      this.vy = y;
+    }
+    addVelocity(x, y) {
+      this.vx += x;
+      this.vy += y;
+    }
+    applyImpulse(x, y) {
+      this.addVelocity(x / this.mass, y / this.mass);
+    }
+    applyForce(x, y) {
+      this.fx += x;
+      this.fy += y;
+    }
+    clearContacts() {
+      this.grounded = this.touchingCeiling = this.touchingWallLeft = this.touchingWallRight = false;
+      this.support = this.floor = this.initialSupport = null;
+    }
+    getComponent(k) {
+      return this.type === k ? this : this.children.find((c) => !c.dead && (c.name === k || c.type === k));
+    }
+    walk() {
+      return [this, ...this.children.flatMap((c) => c.walk())];
+    }
+    attach(n) {
+      if (n.dead || this.dead || n.game !== this.game || n.walk().includes(this))
+        throw Error("Invalid parent or cycle " + n.name);
+      if (n.key && this.parent)
+        throw Error("Persistent nodes require scene root");
+      if (n.key && this.children.some((c) => c !== n && c.key === n.key))
+        throw Error("Duplicate persistence key " + n.key);
+      if (n.type === "PathFollower2D" && (this.type === "PhysicsBody2D" ? this.mode !== "kinematic" : !["Node", "Node2D"].includes(this.type)))
+        throw Error("Invalid path owner " + this.name);
+      if (n.isShape && this.type !== "PhysicsBody2D")
+        throw Error(n.name + " requires a physics body");
+      if (n.walk().some((m) => m.type === "PhysicsBody2D")) {
+        for (let p = this; p; p = p.parent)
+          if (p.rotation || p.sx !== 1 || p.sy !== 1 || p.type === "PhysicsBody2D")
+            throw Error(n.name + " invalid physics parent " + p.name);
+      }
+      if (n.parent) {
+        for (let [k, owner] of n.parent.locks)
+          if (owner === n) n.parent.locks.delete(k);
+        n.parent.children = n.parent.children.filter((c) => c !== n);
+      }
+      n.parent = this;
+      this.children.push(n);
+      return n;
+    }
+    addChild(n) {
+      this.game.defer(() => this.attach(n));
+      return n;
+    }
+    reparent(p) {
+      p.addChild(this);
+    }
+    destroy() {
+      this.game.defer(() => this.game.dispose(this));
+    }
+    setPersistent(key) {
+      if (key && typeof key !== "string") throw Error("Expected string key");
+      if (key && (!this.parent || this.parent !== this.game.root))
+        throw Error("Persistent actors must be scene root children");
+      if (key && this.game.nodes.some((n) => n !== this && n.key === key))
+        throw Error("Duplicate persistence key " + key);
+      this.key = key || "";
+    }
+    lock(k) {
+      let m = this.entity.locks;
+      if (m.has(k) && m.get(k) !== this) return false;
+      m.set(k, this);
+      return true;
+    }
+    unlock(k) {
+      let m = this.entity.locks;
+      return m.get(k) === this && m.delete(k);
+    }
+    on(event, fn, owner = this) {
+      return this.game.subscribe(this, event, fn, owner);
+    }
+    emit(event, data2) {
+      this.game.events.push({ source: this, event, data: data2 });
+    }
+    notify(hook, data2) {
+      for (let s of [...this.children])
+        if (s.active && s.type === "ScriptNode") s.call(hook, data2);
+    }
+    call(k, ...args) {
+      try {
+        return this[k]?.(...args);
+      } catch (e) {
+        this.game.error(this, e);
+        this.enabled = false;
+      }
+    }
+    start(seconds = this.duration) {
+      this.duration = seconds;
+      this.remaining = seconds;
+      this.running = true;
+    }
+    stop() {
+      this.running = false;
+      this.remaining = this.duration;
+    }
+    reset() {
+      this.remaining = this.duration;
+    }
+    tick(dt) {
+      if (!this.running) return;
+      this.remaining = (this.remaining ?? this.duration) - dt;
+      if (this.remaining <= 1e-9) {
+        this.emit("timeout");
+        this.running = this.repeat;
+        this.remaining = this.repeat ? Math.max(0, this.remaining + this.duration) : 0;
+      }
+    }
+    cast() {
+      return this.physics.raycast(
+        this.world,
+        this.direction,
+        this.distance,
+        this.filter
+      );
+    }
+  };
+  var ScriptNode = class extends Node {
+  };
+
+  // engine/physics.js
+  var eps = 1e-7;
+  var rect = (c) => ({ ...c.world, w: c.w, h: c.h });
+  var allowed = (a, b) => a.parent !== b.parent && a.mask & b.layer && b.mask & a.layer && !a.parent.ignore.has(b.id) && !b.parent.ignore.has(a.id);
+  var overlap = (a, b, e = 0) => a.x + a.w > b.x + e && b.x + b.w > a.x + e && a.y + a.h > b.y + e && b.y + b.h > a.y + e;
+  function penetration(a, b) {
+    return [
+      [a.y + a.h - b.y, 0, -1],
+      [b.y + b.h - a.y, 0, 1],
+      [a.x + a.w - b.x, -1, 0],
+      [b.x + b.w - a.x, 1, 0]
+    ].sort((a2, b2) => a2[0] - b2[0])[0];
+  }
+  function sweep(a, b, x, y) {
+    if (overlap(a, b)) {
+      let [, i, j] = penetration(a, b);
+      return { t: 0, normal: { x: i, y: j } };
+    }
+    let low = -Infinity, high = Infinity, normal;
+    for (let [k, s, v] of [
+      ["x", "w", x],
+      ["y", "h", y]
+    ]) {
+      let l = b[k] - a[k] - a[s], r = b[k] + b[s] - a[k];
+      if (!v) {
+        if (l >= -eps || r <= eps) return;
+        continue;
+      }
+      let near = (v > 0 ? l : r) / v;
+      if (near > low) {
+        low = near;
+        normal = { x: 0, y: 0, [k]: -Math.sign(v) };
+      }
+      high = Math.min(high, (v > 0 ? r : l) / v);
+    }
+    if (low >= -eps && low <= 1 + eps && low < high)
+      return { t: Math.max(0, Math.min(low, 1)), normal };
+  }
+  var Physics = class {
+    constructor(game) {
+      this.game = game;
+      this.contacts = /* @__PURE__ */ new Map();
+    }
+    get shapes() {
+      return this.game.nodes.filter(
+        (c) => c.isShape && c.active && c.parent.physicsEnabled
+      );
+    }
+    query(filter = {}) {
+      return this.shapes.filter(
+        (c) => c.layer & (filter.mask ?? -1) && !filter.exclude?.includes(c.parent.id) && (filter.triggers || c.kind !== "trigger") && (filter.oneWay !== false || c.kind !== "oneWay")
+      ).map((c) => ({ collider: c, entity: c.parent, box: rect(c) }));
+    }
+    overlapRect(a, f) {
+      return this.query(f).filter((h) => overlap(a, h.box));
+    }
+    overlapPoint(p, f) {
+      return this.query(f).filter(
+        ({ box: b }) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h
+      );
+    }
+    sweepRect(a, d, f) {
+      let hits = [];
+      for (let h of this.query(f)) {
+        let r = sweep(a, h.box, d.x, d.y);
+        if (r)
+          hits.push({
+            ...h,
+            ...r,
+            distance: r.t * Math.hypot(d.x, d.y),
+            point: { x: a.x + r.t * d.x, y: a.y + r.t * d.y }
+          });
+      }
+      return hits.sort((a2, b) => a2.t - b.t);
+    }
+    raycastAll(p, d, max, f) {
+      let s = max / (Math.hypot(d.x, d.y) || 1);
+      return this.sweepRect({ ...p, w: 0, h: 0 }, { x: d.x * s, y: d.y * s }, f);
+    }
+    raycast(...args) {
+      return this.raycastAll(...args)[0];
+    }
+    limit(body, x, y, except, carried = []) {
+      let best = { t: 1 };
+      for (let a of body.children)
+        if (a.isShape && a.active && a.kind !== "trigger") {
+          let u = rect(a);
+          for (let b of this.list) {
+            if (carried.includes(b.parent) || b.parent === except || b.kind === "trigger" || !allowed(a, b))
+              continue;
+            let v = this.box.get(b);
+            if (v.x > u.x + u.w + Math.max(x, 0) + eps || v.x + v.w < u.x + Math.min(0, x) - eps || v.y > u.y + u.h + Math.max(0, y) + eps || v.y + v.h < u.y + Math.min(0, y) - eps)
+              continue;
+            if (b.kind === "oneWay" && (y <= 0 || u.y + u.h > v.y + eps))
+              continue;
+            let hit = sweep(u, v, x, y);
+            if (hit && (!best.normal || hit.t < best.t) && (b.kind !== "oneWay" || hit.normal.y === -1))
+              best = hit;
+          }
+        }
+      return best;
+    }
+    shift(b, x, y) {
+      let p = b.world;
+      b.setPosition(p.x + x, p.y + y);
+      for (let c of b.children) if (this.box.has(c)) this.box.set(c, rect(c));
+    }
+    move(b, x, y, path = false) {
+      let riders = b.mode === "kinematic" ? this.bodies.filter(
+        (r) => r.mode === "dynamic" && (r.support || r.initialSupport) === b && r.vy >= 0
+      ) : [];
+      for (let i = 0; i < 3 && (x || y); i++) {
+        let hit = this.limit(b, x, y, null, riders);
+        for (let r of riders) {
+          let h = this.limit(r, x, y, b, riders);
+          if (h.t < hit.t) hit = h;
+        }
+        let { t, normal: n } = hit;
+        this.shift(b, x * t, y * t);
+        for (let r of riders) this.shift(r, x * t, y * t);
+        if (!n) return 1;
+        if (b.mode === "kinematic") {
+          b.emit("blocked", n);
+          return t;
+        }
+        if (n.x) {
+          x = 0;
+          y *= 1 - t;
+          b.vx *= -b.restitution;
+        } else {
+          y = 0;
+          x *= 1 - t;
+          b.vy *= -b.restitution;
+        }
+      }
+      return 1;
+    }
+    // Publish initial support for scripts without consuming the first land event.
+    supportSnapshot() {
+      const shapes = this.shapes;
+      for (let a of shapes) {
+        if (a.parent.mode !== "dynamic" || a.kind === "trigger") continue;
+        let p = rect(a);
+        for (let b of shapes) {
+          if (b.kind === "trigger" || !allowed(a, b)) continue;
+          let q = rect(b);
+          if (Math.abs(p.y + p.h - q.y) < eps && p.x + p.w > q.x + eps && p.x < q.x + q.w - eps) {
+            a.parent.grounded = true;
+            a.parent.initialSupport = b.parent;
+            break;
+          }
+        }
+      }
+    }
+    step(dt) {
+      for (let n of this.game.nodes)
+        if (n.type === "PhysicsBody2D" && (!n.active || !n.physicsEnabled))
+          n.clearContacts();
+      this.list = this.shapes;
+      this.box = new Map(this.list.map((c) => [c, rect(c)]));
+      let old = new Map(this.box);
+      this.bodies = this.game.nodes.filter(
+        (b) => b.type === "PhysicsBody2D" && b.active && b.physicsEnabled
+      );
+      for (let c of this.list)
+        if (c.rotation || c.sx !== 1 || c.sy !== 1)
+          throw Error(c.name + " invalid shape transform");
+      for (let b of this.bodies) {
+        for (let n = b; n; n = n.parent)
+          if (n.rotation || n.sx !== 1 || n.sy !== 1)
+            throw Error(b.name + " needs unscaled, unrotated physics ancestors");
+        if (b.mode === "dynamic")
+          for (let i = 0; i < 8; i++) {
+            let best;
+            for (let a of b.children)
+              if (this.box.has(a) && a.kind === "solid") {
+                for (let c of this.list)
+                  if (c.kind === "solid" && allowed(a, c)) {
+                    let u = this.box.get(a), v = this.box.get(c);
+                    if (overlap(u, v, eps)) {
+                      let m = penetration(u, v);
+                      if (!best || m[0] < best[0]) best = m;
+                    }
+                  }
+              }
+            if (!best) break;
+            this.shift(b, best[0] * best[1], best[0] * best[2]);
+          }
+      }
+      let starts = new Map(
+        this.bodies.filter((b) => b.mode === "kinematic").map((b) => [b, b.world])
+      );
+      for (let f of this.game.nodes)
+        if (f.active && f.type === "PathFollower2D" && f.parent.physicsEnabled)
+          f.advance(dt);
+      for (let b of this.bodies)
+        if (b.mode === "kinematic" && !b.getComponent("PathFollower2D"))
+          this.move(b, b.vx * dt, b.vy * dt);
+      for (let [b, p] of starts)
+        b.travel = { x: (b.world.x - p.x) / dt, y: (b.world.y - p.y) / dt };
+      for (let b of this.bodies)
+        if (b.mode === "dynamic") {
+          let g2 = b.gravity || this.game.gravity;
+          b.vx += (b.ax + g2.x * b.gravityScale + b.fx / b.mass) * dt;
+          b.vy += (b.ay + g2.y * b.gravityScale + b.fy / b.mass) * dt;
+          b.vx = Math.sign(b.vx) * Math.max(
+            0,
+            Math.abs(b.vx) - (b.grounded ? b.groundFriction : b.airFriction) * dt
+          );
+          for (let a of ["x", "y"]) {
+            let m = b["maxV" + a];
+            b["v" + a] = Math.max(-m, Math.min(m, b["v" + a]));
+          }
+          this.move(b, b.vx * dt, b.vy * dt);
+          b.fx = b.fy = 0;
+        }
+      let previous = new Map(this.bodies.map((b) => [b, b.support]));
+      for (let b of this.bodies) {
+        b.clearContacts();
+        b.initialSupport = null;
+      }
+      let next = /* @__PURE__ */ new Map(), events = [];
+      let sorted = this.list.map((c) => ({
+        c,
+        left: Math.min(old.get(c).x, this.box.get(c).x),
+        right: Math.max(old.get(c).x, this.box.get(c).x) + c.w
+      })).sort((a, b) => a.left - b.left);
+      for (let i = 0; i < sorted.length; i++)
+        for (let j = i + 1; j < sorted.length && sorted[j].left <= sorted[i].right + eps; j++) {
+          let a = sorted[i].c, b = sorted[j].c;
+          if (!allowed(a, b)) continue;
+          if (a.id > b.id) [a, b] = [b, a];
+          let u = this.box.get(a), v = this.box.get(b), p = old.get(a), q = old.get(b), key = a.id + ":" + b.id;
+          let trigger = a.kind === "trigger" || b.kind === "trigger", touch = overlap(u, v, trigger ? 0 : -eps);
+          let [, x, y] = penetration(u, v);
+          if (!trigger) {
+            if (!touch || !overlap(u, v, eps) && Math.min(u.x + u.w - v.x, v.x + v.w - u.x) <= eps && Math.min(u.y + u.h - v.y, v.y + v.h - u.y) <= eps)
+              continue;
+            if (b.kind === "oneWay" && (y !== -1 || p.y + p.h > q.y + eps) || a.kind === "oneWay" && (y !== 1 || q.y + q.h > p.y + eps))
+              continue;
+          } else if (!touch && (this.contacts.has(key) || !sweep(p, q, u.x - p.x - v.x + q.x, u.y - p.y - v.y + q.y)))
+            continue;
+          let pair = [a, b].map((self, i2) => {
+            let other = i2 ? a : b, normal = { x: i2 ? -x : x, y: i2 ? -y : y }, body = self.parent;
+            let contact = {
+              self,
+              other,
+              otherId: other.id,
+              entity: other.parent,
+              normal,
+              type: trigger ? "trigger" : "solid"
+            };
+            if (!trigger) {
+              if (normal.y === -1) {
+                body.support = other.parent;
+                body.grounded = true;
+                body.floor = contact;
+              }
+              if (normal.y === 1) body.touchingCeiling = true;
+              if (normal.x)
+                body[normal.x > 0 ? "touchingWallLeft" : "touchingWallRight"] = true;
+            }
+            return contact;
+          });
+          events.push([this.contacts.has(key) ? "Stay" : "Enter", pair]);
+          if (touch) next.set(key, pair);
+          else events.push(["Exit", pair]);
+        }
+      for (let [k, pair] of this.contacts)
+        if (!next.has(k)) events.push(["Exit", pair]);
+      this.contacts = next;
+      for (let [kind, pair] of events)
+        for (let c of pair)
+          if (c.self.parent.active) c.self.parent.notify("onCollision" + kind, c);
+      for (let [b, s] of previous) {
+        if (!s && b.support) b.notify("onLand", b.floor);
+        if (s && !b.support) {
+          if (b.inherit && b.vy < 0)
+            b.addVelocity(s.travel?.x ?? s.vx, s.travel?.y ?? s.vy);
+          b.notify("onLeaveGround");
+        }
+      }
+    }
+  };
+
+  // engine/input.js
+  var length = Math.hypot;
+  function vector(x, y, d = 0) {
+    let m = length(x, y), normalized = m > d ? { x: x / m, y: y / m } : { x: 0, y: 0 }, magnitude = Math.max(0, Math.min(1, (m - d) / (1 - d)));
+    return {
+      x: normalized.x * magnitude,
+      y: normalized.y * magnitude,
+      magnitude,
+      normalized
+    };
+  }
+  var Input = class {
+    constructor(actions2 = {}, pad = 0) {
+      this.defaults = structuredClone(actions2);
+      this.pad = pad;
+      this.pointer = { x: 0, y: 0 };
+      this.reset();
+    }
+    reset() {
+      this.load(this.defaults);
+    }
+    save() {
+      return JSON.stringify(this.actions);
+    }
+    load(profile) {
+      let a = typeof profile === "string" ? JSON.parse(profile) : structuredClone(profile);
+      for (let [k, v] of Object.entries(this.defaults)) {
+        let p = a[k];
+        if (p?.type !== v.type || !["button", "axis", "vector2"].includes(p.type) || !Array.isArray(p.bindings) || p.bindings.some(
+          (b) => !b || typeof b !== "object" || !(0 <= (b.deadzone ?? 0) && (b.deadzone ?? 0) < 1)
+        ))
+          throw Error("Invalid action " + k);
+      }
+      for (let [name, p] of Object.entries(a)) {
+        if (!Object.hasOwn(this.defaults, name))
+          throw Error("Unknown action " + name);
+        for (let b of p.bindings) {
+          const controls = p.type === "button" ? ["control"] : ["left", "right", "up", "down", "x", "y"];
+          if (!controls.some((k) => typeof b[k] === "string" && b[k].length) || controls.some((k) => b[k] != null && typeof b[k] !== "string"))
+            throw Error("Invalid controls for " + name);
+        }
+      }
+      this.actions = a;
+      this.clear();
+    }
+    bind(name, bindings) {
+      let a = structuredClone(this.actions);
+      a[name].bindings = bindings;
+      this.load(a);
+    }
+    clear() {
+      this.keys = {};
+      this.edges = {};
+      this.values = {};
+      this.recent = {};
+      this.sample(0);
+    }
+    down(a) {
+      return a.bindings.some((b) => !!this.keys[b.control]);
+    }
+    key(k, on) {
+      if (!!this.keys[k] === !!on) return;
+      let before = this.keys[k];
+      this.keys[k] = on;
+      for (let [name, a] of Object.entries(this.actions))
+        if (a.type === "button" && a.bindings.some((b) => b.control === k)) {
+          let after = this.down(a);
+          this.keys[k] = before;
+          let was = this.down(a);
+          this.keys[k] = on;
+          if (was !== after)
+            (this.edges[name] ??= {})[after ? "pressed" : "released"] = true;
+        }
+    }
+    poll(p) {
+      if (!p) {
+        if (this.connected) this.clear();
+        this.connected = false;
+        return;
+      }
+      this.connected = true;
+      p.buttons.forEach((b, i) => this.key("Pad" + i, b.pressed));
+      p.axes.forEach((v, i) => this.keys["Axis" + i] = v);
+    }
+    sample(dt) {
+      let out = {}, k = (s) => Number(this.keys[s] || 0);
+      for (let [n, a] of Object.entries(this.actions)) {
+        if (a.type === "button") {
+          let held = this.down(a);
+          out[n] = {
+            held,
+            pressed: false,
+            released: false,
+            ...this.edges[n],
+            duration: held ? dt + (this.edges[n]?.pressed ? 0 : this.values[n]?.duration || 0) : 0
+          };
+        } else {
+          let best = vector(0, 0);
+          for (let b of a.bindings) {
+            let v = b.x ? vector(k(b.x), k(b.y), b.deadzone ?? 0.15) : vector(k(b.right) - k(b.left), k(b.down) - k(b.up));
+            if (v.magnitude > best.magnitude) best = v;
+          }
+          out[n] = a.type === "axis" ? best.x : best;
+        }
+      }
+      for (let [n, e] of Object.entries(this.edges))
+        this.recent[n] = { ...e, at: performance.now() };
+      this.edges = {};
+      this.values = out;
+    }
+  };
+
+  // engine/media.js
+  var Assets = class {
+    constructor() {
+      this.items = /* @__PURE__ */ new Map();
+      this.channels = { music: 1, effects: 1 };
+    }
+    add(id, data2) {
+      this.items.set(id, { data: data2, status: "ready" });
+      return data2;
+    }
+    get(id) {
+      let r = this.items.get(id);
+      if (r?.status !== "ready")
+        throw Error("Asset " + id + ": " + (r?.error || r?.status || "missing"));
+      return r.data;
+    }
+    release(id) {
+      this.items.delete(id);
+    }
+    status(id) {
+      return this.items.get(id)?.status || "missing";
+    }
+    async load(id, url, type = "image") {
+      if (this.status(id) === "ready") return this.get(id);
+      let r = { status: "loading" };
+      this.items.set(id, r);
+      try {
+        let data2;
+        if (type === "image") {
+          data2 = new Image();
+          data2.src = url;
+          await data2.decode();
+        } else if (type === "audio") {
+          data2 = new Audio(url);
+          await new Promise((ok, no) => {
+            data2.oncanplay = ok;
+            data2.onerror = () => no(Error("Cannot decode audio"));
+          });
+        } else if (type === "script")
+          data2 = await import(new URL(url, document.baseURI));
+        else {
+          let q = await fetch(url);
+          if (!q.ok) throw Error(q.statusText);
+          data2 = await q.json();
+        }
+        return this.add(id, data2);
+      } catch (e) {
+        r.status = "failed";
+        r.error = String(e);
+        throw Error(id + " " + url + " " + e);
+      }
+    }
+  };
+  var AudioPlayer = class extends Node {
+    get playing() {
+      return !!this.sound && !this.sound.paused;
+    }
+    sync() {
+      if (this.sound) {
+        this.sound.volume = this.volume * this.game.assets.channels[this.channel];
+        this.sound.loop = this.loop;
+      }
+    }
+    play() {
+      this.sound ??= this.game.assets.get(this.asset).cloneNode();
+      this.sound.currentTime = 0;
+      return this.resume();
+    }
+    resume() {
+      this.sync();
+      return this.sound?.play().catch((e) => this.game.error(this, e));
+    }
+    pause() {
+      this.sound?.pause();
+    }
+    stop() {
+      this.pause();
+      if (this.sound) this.sound.currentTime = 0;
+    }
+    onDisable() {
+      this.pause();
+    }
+    onDestroy() {
+      this.stop();
+    }
+  };
+  var AnimatedSprite2D = class extends Node {
+    get library() {
+      return this.game.assets.get(this.clips);
+    }
+    validate() {
+      for (let [k, c] of Object.entries(this.library)) {
+        if (!c.frames?.length) throw Error(this.name + " empty clip " + k);
+        for (let f of c.frames) {
+          if (!Number.isFinite(f.duration ?? 1 / c.fps) || !((f.duration ?? 1 / c.fps) > 0))
+            throw Error(k + " invalid duration");
+          this.game.assets.get(f.asset || this.asset);
+        }
+      }
+      if (this.state && !this.states[this.state])
+        throw Error(this.name + " invalid state " + this.state);
+      for (let k of [...Object.values(this.states), this.clip].filter(Boolean))
+        if (!this.library[k]) throw Error("Missing clip " + k);
+    }
+    onCreate() {
+      if (this.state) this.setState(this.state, true);
+      else if (this.clip) this.play(this.clip, true);
+    }
+    setState(k, force = false) {
+      if (!force && k === this.state) return;
+      if (!this.states[k]) throw Error("Unknown state " + k);
+      if (this.state && !force) this.emit("exit", this.state);
+      this.state = k;
+      this.play(this.states[k], true);
+      this.emit("enter", k);
+    }
+    play(k, restart = false) {
+      let c = this.library[k];
+      if (!c) throw Error("Unknown clip " + k);
+      if (k !== this.clip || restart || this.finished) {
+        this.frame = 0;
+        this.elapsed = 0;
+        this.finished = false;
+        this.loop = !!c.loop;
+      }
+      this.clip = k;
+      this.frame ??= 0;
+      this.elapsed ??= 0;
+      this.running = true;
+    }
+    pause() {
+      this.running = false;
+    }
+    resume() {
+      if (!this.finished) this.running = true;
+    }
+    stop() {
+      this.pause();
+      if (this.clip) this.seekFrame(0);
+    }
+    seekFrame(i) {
+      if (!this.library[this.clip].frames[i]) throw Error("Frame out of range");
+      this.frame = i;
+      this.elapsed = 0;
+      this.finished = false;
+    }
+    seek(t) {
+      this.seekFrame(0);
+      this.advance(t, true);
+    }
+    get current() {
+      return this.library[this.clip]?.frames[this.frame ?? 0];
+    }
+    animate(dt) {
+      if (!this.clip && !this.state && !this.transitions.length) return;
+      let t = this.transitions.find(
+        (t2) => (!t2.from || t2.from === this.state) && this.parent.vars[t2.field] === t2.equals
+      );
+      if (t) this.setState(t.to);
+      if (this.running) this.advance(dt * this.speed, false);
+    }
+    advance(dt, silent) {
+      this.elapsed += dt;
+      let c = this.library[this.clip];
+      for (let i = 0; i < 1e4; i++) {
+        let d = this.current.duration ?? 1 / c.fps;
+        if (this.elapsed + 1e-10 < d) return;
+        this.elapsed -= d;
+        if (this.frame === c.frames.length - 1) {
+          if (!this.loop) {
+            this.running = false;
+            this.finished = true;
+            this.elapsed = d;
+            if (!silent) this.emit("complete", this.clip);
+            return;
+          }
+          this.frame = 0;
+        } else this.frame++;
+        if (!silent && this.current.marker)
+          this.emit("marker", this.current.marker);
+      }
+      throw Error("Animation advance overflow");
+    }
+  };
+  var Camera2D = class extends Node {
+    follow(dt) {
+      if (!this.target || this.target.dead) return;
+      let { x, y } = this.target.world, p = this.world, f = this.smoothing ? 1 - Math.exp(-dt * this.smoothing) : 1;
+      x = p.x + (x - p.x) * f;
+      y = p.y + (y - p.y) * f;
+      if (this.bounds) {
+        let b = this.bounds, w = this.game.width / 2 / this.zoom, h = this.game.height / 2 / this.zoom;
+        x = Math.max(b.x + w, Math.min(x, b.x + b.w - w));
+        y = Math.max(b.y + h, Math.min(y, b.y + b.h - h));
+      }
+      this.setPosition(x, y);
+    }
+    toScreen(p) {
+      return {
+        x: (p.x - this.world.x) * this.zoom + this.game.width / 2,
+        y: (p.y - this.world.y) * this.zoom + this.game.height / 2
+      };
+    }
+    fromScreen(p) {
+      return {
+        x: (p.x - this.game.width / 2) / this.zoom + this.world.x,
+        y: (p.y - this.game.height / 2) / this.zoom + this.world.y
+      };
+    }
+  };
+  var Tilemap2D = class extends Node {
+    prepare() {
+      if (this.grid) return;
+      this.grid = /* @__PURE__ */ new Map();
+      let width = this.cells[0]?.length;
+      this.cells.forEach((row, y) => {
+        if (row.length !== width) throw Error(this.name + " ragged grid");
+        row.forEach((id, x) => this.write(x, y, id));
+      });
+    }
+    cell(p) {
+      let q = this.toLocal(p);
+      return { x: Math.floor(q.x / this.cellW), y: Math.floor(q.y / this.cellH) };
+    }
+    point(x, y) {
+      return this.toWorld({ x: x * this.cellW, y: y * this.cellH });
+    }
+    get(x, y) {
+      return this.cells[y]?.[x];
+    }
+    set(x, y, id) {
+      this.game.defer(() => this.write(x, y, id));
+    }
+    write(x, y, id) {
+      if (this.get(x, y) === void 0) throw Error("Cell outside grid");
+      let tile = this.tiles[id], key = x + "," + y;
+      if (id && !tile) throw Error("Unknown tile " + id);
+      if (tile?.asset) this.game.assets.get(tile.asset);
+      let old = this.grid.get(key);
+      if (old) this.game.dispose(old);
+      this.grid.delete(key);
+      this.cells[y][x] = id;
+      if (tile?.kind && tile.kind !== "empty") {
+        let b = this.attach(
+          this.game.create("PhysicsBody2D", key, {
+            x: x * this.cellW,
+            y: y * this.cellH
+          })
+        );
+        b.attach(
+          this.game.create("Collider2D", "tile", {
+            w: this.cellW,
+            h: this.cellH,
+            kind: tile.kind,
+            layer: tile.layer ?? 1,
+            mask: tile.mask ?? -1
+          })
+        );
+        this.grid.set(key, b);
+      }
+    }
+  };
+  var PathFollower2D = class extends Node {
+    get route() {
+      if (this.path.dead) throw Error(this.name + " path was destroyed");
+      let p = this.path.points.map((q) => ({
+        ...q,
+        ...this.path.absolute ? q : this.path.toWorld(q)
+      }));
+      if (this.mode === "loop") p.push(p[0]);
+      return p;
+    }
+    get lengths() {
+      let p = this.route;
+      return p.slice(1).map((q, i) => Math.hypot(q.x - p[i].x, q.y - p[i].y));
+    }
+    get total() {
+      return this.lengths.reduce((s, l) => s + l, 0);
+    }
+    get progress() {
+      return this.distance / (this.total || 1);
+    }
+    onCreate() {
+      this.sign = 1;
+      this.wait = 0;
+      this.seek(0);
+    }
+    follow(path) {
+      this.path = path;
+      this.start();
+    }
+    start(index = 0) {
+      this.sign = 1;
+      this.running = true;
+      this.seek(this.lengths.slice(0, index).reduce((a, b) => a + b, 0));
+    }
+    stop() {
+      this.pause();
+      this.seek(0);
+    }
+    pause() {
+      this.running = false;
+    }
+    resume() {
+      this.running = true;
+    }
+    reverse() {
+      this.sign *= -1;
+      if (this.segment > 1e-8) this.index += this.sign === -1 ? 1 : -1;
+      this.segment = this.segment > 1e-8 ? this.lengths[Math.min(this.index, this.index + this.sign)] - this.segment : 0;
+    }
+    seekProgress(t) {
+      this.seek(t * this.total);
+    }
+    seek(d) {
+      let p = this.route, l = this.lengths;
+      this.distance = Math.min(this.total, Math.max(0, d));
+      d = this.distance;
+      let i = 0;
+      while (i < l.length && d >= l[i]) d -= l[i++];
+      this.index = i;
+      this.segment = d;
+      this.wait = 0;
+      let a = p[i], b = p[i + 1] || a, t = d / (l[i] || 1);
+      this.parent.setPosition(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+      if (this.sign < 0 && d) {
+        this.index++;
+        this.segment = l[i] - d;
+      }
+    }
+    advance(dt) {
+      if (!this.running) return;
+      if (this.path.dead) {
+        this.running = false;
+        this.game.log("Path removed", this);
+        return;
+      }
+      let p = this.route, b = this.parent;
+      if (!this.total) {
+        this.running = false;
+        return;
+      }
+      for (let i = 0; i < 1024 && dt > 1e-10; i++) {
+        if (this.wait > 0) {
+          let use = Math.min(this.wait, dt);
+          dt -= use;
+          this.wait -= use;
+          if (this.wait > 1e-9) return;
+          this.wait = 0;
+          this.emit("waitEnd", this.index);
+        }
+        let j = this.index + this.sign;
+        if (!p[j]) {
+          if (this.mode === "once") {
+            this.running = false;
+            this.emit("complete");
+            return;
+          }
+          if (this.mode === "loop") {
+            this.index = this.sign === 1 ? 0 : p.length - 1;
+            this.distance = this.sign === 1 ? 0 : this.total;
+            this.emit("loop");
+          } else this.sign *= -1;
+          continue;
+        }
+        if (!this.speed) return;
+        let q = p[j], dx = q.x - b.world.x, dy = q.y - b.world.y, len = Math.hypot(dx, dy), amount = Math.min(this.speed * dt, len), r = amount / (len || 1);
+        let fraction = b.type === "PhysicsBody2D" ? this.physics.move(b, dx * r, dy * r) : (b.setPosition(b.world.x + dx * r, b.world.y + dy * r), 1);
+        this.distance += this.sign * amount * fraction;
+        this.segment += amount * fraction;
+        if (fraction < 1 || amount + 1e-8 < len) return;
+        dt -= amount / this.speed;
+        this.index = j;
+        this.segment = 0;
+        this.emit("waypoint", { index: j, label: q.label });
+        this.wait = q.wait || 0;
+        if (this.wait) this.emit("waitStart", j);
+        if (!this.wait && this.mode === "once" && !p[j + this.sign]) {
+          this.running = false;
+          this.emit("complete");
+          return;
+        }
+      }
+    }
+  };
+  var types = {
+    Tilemap2D,
+    AudioPlayer,
+    AnimatedSprite2D,
+    Camera2D,
+    PathFollower2D
+  };
+
+  // engine/game.js
+  var standard = "Node Node2D PhysicsBody2D Collider2D Trigger2D Sprite2D InputController Path2D Timer Raycast2D".split(
+    " "
+  );
+  var Game = class {
+    constructor({
+      actions: actions2 = {},
+      contexts = { main: 0 },
+      scripts = {},
+      prefabs = {},
+      scenes = {},
+      gravity = { x: 0, y: 1200 },
+      hz = 60,
+      width = 800,
+      height = 450
+    } = {}) {
+      if (!(hz > 0 && Number.isFinite(hz))) throw Error("Invalid physics rate");
+      Object.assign(this, {
+        width,
+        height,
+        gravity: { ...gravity },
+        scripts: { ...scripts },
+        prefabs: structuredClone(prefabs),
+        scenes: structuredClone(scenes),
+        dt: 1 / hz,
+        time: 0,
+        uid: 0,
+        acc: 0,
+        dropped: 0,
+        scale: 1,
+        events: [],
+        pending: [],
+        subs: /* @__PURE__ */ new Set(),
+        loaded: /* @__PURE__ */ new Map(),
+        logs: [],
+        vars: {},
+        inputs: {},
+        assets: new Assets(),
+        physics: new Physics(this),
+        paused: false
+      });
+      for (let [n, pad] of Object.entries({ main: 0, ...contexts }))
+        this.inputs[n] = new Input(actions2, pad);
+    }
+    get root() {
+      return this.scene?.root;
+    }
+    get nodes() {
+      return this.root?.walk() || [];
+    }
+    findById(id) {
+      return this.nodes.find((n) => n.id === id);
+    }
+    findByTag(t) {
+      return this.nodes.filter((n) => n.tags.includes(t));
+    }
+    log(message, n) {
+      this.logs.unshift(
+        [this.time.toFixed(2), n?.parent?.name, n?.name, message].filter(Boolean).join(" \xB7 ")
+      );
+      this.logs.length = Math.min(80, this.logs.length);
+    }
+    error(n, e) {
+      this.log(e.stack || String(e), n);
+    }
+    subscribe(source, event, fn, owner) {
+      let s = { source, event, fn, owner };
+      this.subs.add(s);
+      return () => this.subs.delete(s);
+    }
+    flush() {
+      for (let i = 0; this.events.length; i++) {
+        if (i > 4096) throw Error("Event recursion limit");
+        let e = this.events.shift();
+        for (let s of [...this.subs])
+          if (s.source === e.source && s.event === e.event && s.owner.active && s.source.active && this.subs.has(s)) {
+            try {
+              s.fn(e.data, e.source);
+            } catch (err) {
+              this.error(s.owner, err);
+              s.owner.enabled = false;
+            }
+          }
+      }
+    }
+    defer(fn) {
+      this.pending.push(fn);
+      if (!this.busy) this.commit();
+    }
+    commit() {
+      let busy = this.busy;
+      this.busy = true;
+      try {
+        for (let i = 0; i < 64; i++) {
+          for (let f of this.pending.splice(0)) f();
+          for (let n of this.nodes) {
+            if (!n.created) {
+              n.created = true;
+              n.call("onCreate");
+            }
+            if (!!n.live !== n.active) {
+              n.live = n.active;
+              n.call(n.live ? "onEnable" : "onDisable");
+              if (!n.live) this.release(n);
+            }
+          }
+          if (!this.pending.length && !this.nodes.some((n) => !!n.live !== n.active))
+            return;
+        }
+        throw Error("Lifecycle recursion limit");
+      } finally {
+        this.busy = busy;
+      }
+    }
+    release(n) {
+      for (let [k, v] of n.entity.locks) if (v === n) n.unlock(k);
+    }
+    dispose(root) {
+      if (root.dead) return;
+      for (let n of root.walk().reverse()) {
+        if (n.live) n.call("onDisable");
+        if (n.created) n.call("onDestroy");
+        this.release(n);
+        if (this.scene?.scope) {
+          for (let [id, ref] of this.scene.scope)
+            if (ref === n) this.scene.scope.delete(id);
+        }
+        n.dead = true;
+        n.scope?.forEach((v, k, m) => {
+          if (v === n) m.delete(k);
+        });
+        for (let s of this.subs)
+          if (s.source === n || s.owner === n) this.subs.delete(s);
+      }
+      if (root.parent)
+        root.parent.children = root.parent.children.filter((n) => n !== root);
+    }
+    create(type, name = type, props = {}, script, scope = /* @__PURE__ */ new Map()) {
+      let C = type === "ScriptNode" ? this.scripts[script] : standard.includes(type) ? Node : Object.hasOwn(types, type) ? types[type] : void 0;
+      if (typeof C !== "function" || type === "ScriptNode" && !(C.prototype instanceof ScriptNode))
+        throw Error(name + " unknown type or script " + (script || type));
+      let n = new C();
+      n.scope = scope;
+      n.script = script;
+      return n.init(this, type, name, props);
+    }
+    build(data2, overrides = {}, scope = /* @__PURE__ */ new Map(), stack = []) {
+      if (data2?.schemaVersion !== 1 || !Array.isArray(data2.nodes))
+        throw Error("Expected schemaVersion 1 and nodes");
+      let roots = [], refs = [], records = /* @__PURE__ */ new Map();
+      for (let r of data2.nodes) {
+        if (!r.id || typeof r.id !== "string" || scope.has(r.id))
+          throw Error("Duplicate or invalid id " + r.id);
+        let props = { ...r.props, ...overrides[r.id] };
+        for (let k of Object.keys(props))
+          if (props[k]?.ref && Object.keys(props[k]).length === 1 && k !== "vars") {
+            refs.push([r.id, k, props[k].ref]);
+            delete props[k];
+          }
+        let n;
+        if (r.prefab) {
+          if (!Object.hasOwn(this.prefabs, r.prefab))
+            throw Error(r.id + " missing prefab " + r.prefab);
+          if (stack.includes(r.prefab))
+            throw Error(r.id + " cyclic prefab " + r.prefab);
+          n = this.build(this.prefabs[r.prefab], r.overrides, /* @__PURE__ */ new Map(), [
+            ...stack,
+            r.prefab
+          ]);
+          n.definition = r.prefab;
+          for (let [k, v] of Object.entries(props)) n.edit(k, structuredClone(v));
+        } else
+          n = this.create(
+            r.type,
+            r.name || r.id,
+            structuredClone(props),
+            r.script,
+            scope
+          );
+        n.placement = structuredClone(props);
+        n.authored = r.id;
+        scope.set(r.id, n);
+        records.set(r.id, r);
+      }
+      for (let k of Object.keys(overrides))
+        if (!scope.has(k)) throw Error("Unknown override " + k);
+      for (let [id, r] of records) {
+        let n = scope.get(id);
+        if (r.parent == null) roots.push(n);
+        else if (scope.has(r.parent)) scope.get(r.parent).attach(n);
+        else throw Error(id + " missing parent " + r.parent);
+      }
+      for (let [id, k, ref] of refs) {
+        if (!scope.has(ref)) throw Error(id + "." + k + " missing " + ref);
+        scope.get(id).edit(k, scope.get(ref));
+      }
+      if (roots.length !== 1) throw Error("Expected one root");
+      let keys = /* @__PURE__ */ new Set();
+      for (let n of roots[0].walk()) {
+        for (let [k, d] of Object.entries(n.constructor.properties || {})) {
+          if (d.type === "node" && !n[k])
+            throw Error(n.name + " missing node " + k);
+          if (d.type === "asset") this.assets.get(n[k]);
+        }
+        if (n.key) {
+          if (n.parent && n.parent !== roots[0])
+            throw Error("Persistent actors must be top-level: " + n.name);
+          if (keys.has(n.key)) throw Error("Duplicate persistence key " + n.key);
+          keys.add(n.key);
+        }
+        if (n.isShape && n.parent?.type !== "PhysicsBody2D")
+          throw Error(n.name + " needs PhysicsBody2D");
+        if (n.type === "Path2D" && (!Array.isArray(n.points) || n.points.length < 2 || n.points.some(
+          (p) => !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.wait ?? 0) || (p.wait ?? 0) < 0
+        )))
+          throw Error(n.name + " invalid points");
+        if (n.type === "PathFollower2D" && (n.path?.type !== "Path2D" || !n.parent || n.parent.type === "PhysicsBody2D" && n.parent.mode !== "kinematic" || n.parent.getComponent(n.type) !== n))
+          throw Error(
+            n.name + " needs path and unique kinematic or spatial owner"
+          );
+        if (n.type === "AnimatedSprite2D") n.validate();
+        if (n.type === "Camera2D" && n.target && n.target.dead)
+          throw Error(n.name + " invalid camera target");
+        if (n.type === "ScriptNode" && !n.parent)
+          throw Error(n.name + " missing script owner");
+        if (["Sprite2D", "AudioPlayer"].includes(n.type) && !n.asset)
+          throw Error(n.name + " missing asset");
+        if (n.type === "Tilemap2D") n.prepare();
+      }
+      return roots[0];
+    }
+    instantiate(prefab, overrides = {}, parent = this.root) {
+      let n = this.build(this.prefabs[prefab], overrides);
+      n.definition = prefab;
+      if (n.key && this.nodes.some((m) => m.key === n.key))
+        throw Error("Duplicate key " + n.key);
+      return parent.addChild(n);
+    }
+    load(id, data2 = this.scenes[id]) {
+      let scope = /* @__PURE__ */ new Map(), root = this.build(data2, {}, scope);
+      if (root.key) throw Error("Scene root cannot be persistent");
+      let s = {
+        id,
+        scope,
+        root,
+        get vars() {
+          return root.vars;
+        },
+        save: () => JSON.stringify(data2),
+        get: (k) => {
+          let n = scope.get(k);
+          return n && !n.dead ? n : null;
+        }
+      };
+      root.rootScene = s;
+      this.unload(id);
+      this.loaded.set(id, s);
+      return s;
+    }
+    unload(id) {
+      let s = this.loaded.get(id);
+      if (s) {
+        this.dispose(s.root);
+        this.loaded.delete(id);
+      }
+    }
+    switchScene(id, spawn = {}) {
+      let dest = this.loaded.get(id) || this.load(id);
+      this.defer(() => {
+        if (dest.root.dead) throw Error("Destination unloaded " + id);
+        if (dest.root.sx === 0 || dest.root.sy === 0)
+          throw Error("Invalid scene root transform");
+        let old = this.scene, actors = this.nodes.filter((n) => n.key), placements = dest.root.walk().filter((n) => n.key);
+        let moves = actors.map((a) => {
+          let b = placements.find((n) => n.key === a.key);
+          if (b && (b.definition !== a.definition || b.type !== a.type))
+            throw Error("Conflicting key " + a.key);
+          let p = spawn[a.key] ?? (b && ("x" in b.placement || "y" in b.placement) ? b.world : a.world);
+          if (typeof p === "string") p = dest.get(p)?.world;
+          if (!Number.isFinite(p?.x) || !Number.isFinite(p?.y) || p.vx !== void 0 && !Number.isFinite(p.vx + p.vy))
+            throw Error("Invalid spawn " + a.key);
+          return { a, b, p };
+        });
+        for (let { a } of moves)
+          if (a.walk().some((n) => n.type === "PhysicsBody2D") && (dest.root.rotation || dest.root.sx !== 1 || dest.root.sy !== 1 || dest.root.type === "PhysicsBody2D"))
+            throw Error("Unsupported transfer transform");
+        for (let { a, b, p } of moves) {
+          for (let n of a.walk()) n.call("onSceneExit", old);
+          if (b) {
+            dest.scope.set(b.authored, a);
+            for (let n of dest.root.walk())
+              for (let k of Object.keys(n.schema)) if (n[k] === b) n[k] = a;
+            this.dispose(b);
+          }
+          dest.root.attach(a);
+          a.setPosition(p.x, p.y);
+          if (p.vx !== void 0) a.setVelocity(p.vx, p.vy);
+          for (let n of a.walk()) n.clearContacts();
+        }
+        this.loaded.delete(id);
+        this.scene = dest;
+        this.physics.contacts.clear();
+        this.camera = null;
+        this.refreshSupport = true;
+        if (old) {
+          this.dispose(old.root);
+          old.scope.clear();
+        }
+        for (let i of Object.values(this.inputs)) {
+          i.edges = {};
+          i.sample(0);
+        }
+        for (let a of actors)
+          for (let n of a.walk()) n.call("onSceneEnter", dest);
+      });
+    }
+    end() {
+      if (this.root) this.dispose(this.root);
+      for (let id of this.loaded.keys()) this.unload(id);
+      this.scene = null;
+      this.physics.contacts.clear();
+      this.physics.list = [];
+      this.physics.box?.clear();
+      this.physics.bodies = [];
+      this.events = [];
+      this.pending = [];
+      this.subs.clear();
+      this.camera = null;
+      this.view = null;
+    }
+    pause() {
+      this.paused = true;
+    }
+    resume() {
+      this.paused = false;
+    }
+    step() {
+      let t = performance.now();
+      this.busy = true;
+      try {
+        this.commit();
+        if (this.refreshSupport) {
+          this.refreshSupport = false;
+          this.physics.supportSnapshot();
+        }
+        for (let i of Object.values(this.inputs)) i.sample(this.dt);
+        this.time += this.dt;
+        let nodes = this.nodes;
+        for (let n of nodes) if (n.active && n.type === "Timer") n.tick(this.dt);
+        this.flush();
+        for (let n of nodes)
+          if (n.live && !n.active) {
+            n.live = false;
+            n.call("onDisable");
+            this.release(n);
+          }
+        for (let s of nodes.filter((n) => n.type === "ScriptNode").sort((a, b) => a.priority - b.priority))
+          if (s.active) s.call("onFixedUpdate", this.dt);
+        this.physics.step(this.dt);
+        for (let n of nodes)
+          if (n.active) {
+            if (n.type === "AnimatedSprite2D") n.animate(this.dt);
+            if (n.type === "Camera2D") n.follow(this.dt);
+          }
+        this.flush();
+        this.commit();
+      } catch (e) {
+        this.error(null, e);
+        this.pause();
+        throw e;
+      } finally {
+        this.busy = false;
+        this.ms = performance.now() - t;
+      }
+    }
+    frame(dt) {
+      if (this.paused) return;
+      this.acc += dt * this.scale;
+      let count = Math.floor((this.acc + 1e-10) / this.dt);
+      this.acc -= count * this.dt;
+      this.dropped += Math.max(0, count - 8);
+      for (let i = 0; i < Math.min(count, 8) && !this.paused; i++) this.step();
+      this.busy = true;
+      try {
+        for (let n of this.nodes)
+          if (n.active && n.type === "ScriptNode")
+            n.call("onUpdate", dt * this.scale);
+      } finally {
+        this.busy = false;
+      }
+    }
+  };
+
+  // demo/scripts.js
+  var scripts_exports = {};
+  __export(scripts_exports, {
+    Collect: () => Collect,
+    Dash: () => Dash,
+    Gate: () => Gate,
+    Jump: () => Jump,
+    Move: () => Move,
+    Pose: () => Pose
+  });
+  var num = (value) => ({ type: "number", default: value, min: 0 });
+  var str = (value) => ({ type: "string", default: value });
+  var Move = class extends ScriptNode {
+    static properties = {
+      action: str("move"),
+      runSpeed: num(220),
+      groundAccel: num(1800),
+      groundDecel: num(2e3),
+      airAccel: num(900),
+      airDecel: num(600)
+    };
+    onFixedUpdate(dt) {
+      let b = this.entity;
+      if (b.locks.has("movement")) return;
+      let x = this.input[this.action].x, delta = x * this.runSpeed - b.vx;
+      let rate = b.grounded ? x ? this.groundAccel : this.groundDecel : x ? this.airAccel : this.airDecel;
+      b.vx += Math.sign(delta) * Math.min(Math.abs(delta), rate * dt);
+      if (x) b.vars.facing = Math.sign(x);
+    }
+  };
+  var Jump = class extends ScriptNode {
+    static properties = { action: str("jump"), jumpSpeed: num(470) };
+    onFixedUpdate() {
+      if (this.entity.grounded && this.input[this.action].pressed)
+        this.entity.vy = -this.jumpSpeed;
+    }
+  };
+  var Dash = class extends ScriptNode {
+    static properties = {
+      dashSpeed: num(800),
+      action: str("dash"),
+      directionAction: str("move")
+    };
+    onCreate() {
+      this.canDash = true;
+    }
+    onFixedUpdate() {
+      if (!this.input[this.action].pressed || !this.canDash) return;
+      let d = this.input[this.directionAction].normalized;
+      if (!d.x && !d.y) d = { x: this.entity.vars.facing || 1, y: 0 };
+      this.entity.setVelocity(d.x * this.dashSpeed, d.y * this.dashSpeed);
+      this.canDash = false;
+    }
+    onLand() {
+      this.canDash = true;
+    }
+  };
+  var Pose = class extends ScriptNode {
+    onFixedUpdate() {
+      let b = this.entity, a = b.getComponent("AnimatedSprite2D");
+      a.flipX = b.vars.facing < 0;
+      a.setState(
+        !b.grounded ? b.vy < 0 ? "rise" : "fall" : Math.abs(b.vx) > 1 ? "run" : "idle"
+      );
+    }
+  };
+  var Collect = class extends ScriptNode {
+    onCollisionEnter({ entity }) {
+      if (!entity.tags.includes("player")) return;
+      entity.vars.shards++;
+      this.game.log("Shard collected \xB7 " + entity.vars.shards, this);
+      this.entity.destroy();
+    }
+  };
+  var Gate = class extends ScriptNode {
+    static properties = { destination: str("bay") };
+    onCollisionEnter({ entity }) {
+      if (entity.tags.includes("player")) this.game.switchScene(this.destination);
+    }
+  };
+
+  // demo/project.js
+  var button = (...keys) => ({
+    type: "button",
+    bindings: keys.map((control) => ({ control }))
+  });
+  var actions = {
+    move: {
+      type: "vector2",
+      bindings: [
+        { left: "KeyA", right: "KeyD", up: "KeyW", down: "KeyS" },
+        {
+          left: "ArrowLeft",
+          right: "ArrowRight",
+          up: "ArrowUp",
+          down: "ArrowDown"
+        },
+        { x: "Axis0", y: "Axis1" }
+      ]
+    },
+    jump: button("Space", "Pad0"),
+    dash: button("ShiftLeft", "ShiftRight", "Pad5")
+  };
+  var node = (id, type, props = {}, parent = "root", script) => ({
+    id,
+    type,
+    props,
+    parent,
+    ...script ? { script } : {}
+  });
+  var data = (...nodes) => ({ schemaVersion: 1, nodes });
+  var actor = (id, prefab, x, y, props = {}, overrides = {}) => ({
+    id,
+    prefab,
+    parent: "root",
+    props: { x, y, ...props },
+    overrides
+  });
+  var sprite = (parent, asset, w, h, x = 0, y = 0, z = 1) => node(parent + "Art", "Sprite2D", { asset, w, h, x, y, z }, parent);
+  var behavior = (parent, script, priority = 0, props = {}) => node(script, "ScriptNode", { priority, ...props }, parent, script);
+  var player = data(
+    node(
+      "hero",
+      "PhysicsBody2D",
+      {
+        mode: "dynamic",
+        tags: ["player"],
+        vars: { shards: 0, facing: 1 },
+        maxVy: 900
+      },
+      null
+    ),
+    node("hull", "Collider2D", { w: 26, h: 36 }, "hero"),
+    node("controls", "InputController", {}, "hero"),
+    node(
+      "pose",
+      "AnimatedSprite2D",
+      {
+        asset: "pilot",
+        clips: "motion",
+        state: "idle",
+        states: { idle: "idle", run: "run", rise: "rise", fall: "fall" },
+        x: -11,
+        y: -12,
+        w: 48,
+        h: 48,
+        z: 5
+      },
+      "hero"
+    ),
+    behavior("hero", "Move"),
+    behavior("hero", "Jump", 1),
+    behavior("hero", "Dash", 2),
+    behavior("hero", "Pose", 3),
+    node("clock", "Timer", { duration: 10, running: true, repeat: true }, "hero")
+  );
+  var shard = data(
+    node("gem", "PhysicsBody2D", {}, null),
+    node("sensor", "Trigger2D", { w: 24, h: 32 }, "gem"),
+    sprite("gem", "gem", 32, 40, -4, -4),
+    behavior("gem", "Collect")
+  );
+  var solid = (id, x, y, w, h, asset, kind = "solid", mode = "static") => [
+    node(id, "PhysicsBody2D", { x, y, mode }),
+    node(id + "Box", "Collider2D", { w, h, kind }, id),
+    ...asset ? [sprite(id, asset, w, h)] : []
+  ];
+  function level(second) {
+    let h = second ? 295 : 312;
+    return data(
+      node("root", "Node", {}, null),
+      sprite("root", second ? "night" : "dawn", 1120, 450, 0, 0, -5),
+      ...solid("quay", 0, 390, 1120, 60, "ground"),
+      ...solid("left", -40, -600, 40, 1e3),
+      ...solid("right", 1120, -600, 40, 1e3),
+      ...solid("ledge", 195, h, 153, 18, "ledge", "oneWay"),
+      ...solid("lift", 415, 260, 128, 20, "lift", "solid", "kinematic"),
+      node("route", "Path2D", {
+        points: [
+          { x: 415, y: 260, wait: 0.4 },
+          { x: 645, y: second ? 310 : 210, wait: 0.4 }
+        ]
+      }),
+      node(
+        "ferry",
+        "PathFollower2D",
+        { path: { ref: "route" }, running: true, speed: 80, mode: "pingpong" },
+        "lift"
+      ),
+      ...solid("step", 812, 318, 150, 72, "block"),
+      ...solid("portal", 1035, 303, 55, 87, "gate", "trigger"),
+      behavior("portal", "Gate", 0, { destination: second ? "bay" : "dusk" }),
+      actor("player", "player", second ? 93 : 72, 354, { key: "pilot" }),
+      actor(
+        "crystal",
+        "shard",
+        255,
+        h - 48,
+        {},
+        { gemArt: { opacity: second ? 0.78 : 1 } }
+      ),
+      actor("high", "shard", 865, 273),
+      node("camera", "Camera2D", {
+        x: 400,
+        y: 225,
+        target: { ref: "player" },
+        bounds: { x: 0, y: 0, w: 1120, h: 450 },
+        smoothing: 9
+      })
+    );
+  }
+  var clip = (ids, fps) => ({
+    loop: true,
+    fps,
+    frames: ids.map((i) => ({ sheet: [i * 24, 0, 24, 24] }))
+  });
+  function project() {
+    let g2 = new Game({
+      scripts: scripts_exports,
+      actions,
+      prefabs: { player, shard },
+      scenes: { bay: level(false), dusk: level(true) }
+    });
+    g2.assets.add("motion", {
+      idle: clip([0, 1], 2),
+      run: clip([2, 3], 9),
+      rise: clip([2], 1),
+      fall: clip([3], 1)
+    });
+    return g2;
+  }
+
+  // demo/art.js
+  function art(assets) {
+    function paint(id, w, h, fn) {
+      let a = document.createElement("canvas");
+      a.width = w;
+      a.height = h;
+      let c = a.getContext("2d"), box = (x, y, w2, h2, color) => {
+        c.fillStyle = color;
+        c.fillRect(x | 0, y | 0, w2, h2);
+      };
+      function poly(color, ...pairs) {
+        c.fillStyle = color;
+        c.beginPath();
+        for (let [x, y] of pairs) c.lineTo(x, y);
+        c.closePath();
+        c.fill();
+      }
+      fn(box, poly, c);
+      assets.add(id, a);
+    }
+    for (let night of [false, true])
+      paint(night ? "night" : "dawn", 560, 225, (r, p, c) => {
+        let grad = c.createLinearGradient(0, 0, 0, 200);
+        (night ? ["#202254", "#5c529a", "#f59786"] : ["#5753ac", "#e28cae", "#ffcc94"]).forEach((v, i) => grad.addColorStop(i / 2, v));
+        r(0, 0, 560, 225, grad);
+        for (let i = 1; i < 110; i++) {
+          let x = i * 191 % 560, y = i * i * 17 % 98;
+          r(x, y, 1, 1, "#fff8cfaa");
+          if (i % 11 === 0) {
+            r(x - 1, y, 3, 1, "#ffedd8");
+            r(x, y - 1, 1, 3, "#ffedd8");
+          }
+        }
+        for (let y = -28; y <= 28; y++) {
+          let w = Math.round(Math.sqrt(800 - y * y));
+          r(292 - w, y + 76, w * 2, 1, night ? "#f1eaff" : "#ffe4ac");
+        }
+        for (let i = 0; i < 14; i++) {
+          let x = i * 97 % 560 - 25, y = 47 + i * 23 % 72;
+          r(x, y, 67, 2, "#ffe6cf55");
+          r(x + 11, y - 3, 35, 3, "#ffe6cf44");
+          r(x + 18, y - 6, 20, 3, "#ffe6cf44");
+        }
+        for (let j = 0; j < 3; j++) {
+          let color = ["#9f71a0", "#655994", "#403e74"][j];
+          for (let i = 0; i < 12; i++) {
+            let x = i * 56 - j * 23, y = 76 + j * 35 + (i * 37 + j * 13) % 45;
+            p(color, [x - 76, 202], [x, y], [x + 11, y], [x + 88, 202]);
+            p(
+              ["#c17eaa", "#80659b", "#534c84"][j],
+              [x, y],
+              [x + 11, y],
+              [x + 88, 202],
+              [x + 45, 202],
+              [x + 15, y + 29],
+              [x + 17, y + 29]
+            );
+          }
+        }
+        for (let i = 0; i < 70; i++) {
+          let x = i * 89 % 560, h = 12 + i * 27 % 45;
+          r(x, 195 - h, 2, h, "#363465");
+          for (let j = 0; j < 3; j++)
+            p(
+              "#363465",
+              [x + 1, 185 - h + j * 7],
+              [x - 6 - j * 2, 201 - h + j * 8],
+              [x + 8 + j * 2, 201 - h + j * 8]
+            );
+        }
+      });
+    for (let [id, w, h] of [
+      ["ground", 560, 30],
+      ["block", 75, 44],
+      ["ledge", 76, 9],
+      ["lift", 64, 10]
+    ])
+      paint(id, w, h, (r, p) => {
+        let metal = id === "lift";
+        r(0, 0, w, h, "#252540");
+        r(0, 0, w, 2, metal ? "#ffdf8e" : "#9df7c9");
+        r(0, 2, w, 3, metal ? "#f08b66" : "#3fb6a3");
+        for (let x = 0; x < w; x += 8) {
+          r(x, 4, 4, 2 + x % 3, metal ? "#ae5666" : "#357984");
+          r(x + 3, 8, 3, 1, "#565280");
+        }
+        for (let y = 12; y < h; y += 8)
+          for (let x = 0; x < w; x += 16)
+            r(x + y % 3 * 4, y, 14, 6, (x + y) % 5 ? "#302d54" : "#383561");
+      });
+    paint("pilot", 96, 24, (r, p, c) => {
+      for (let i = 0; i < 4; i++) {
+        c.save();
+        c.translate(i * 24, i === 1 ? 1 : 0);
+        let ink = "#222044", snow = "#fff4da", orange = "#ff8356";
+        r(4, 3, 16, 11, ink);
+        r(6, 1, 12, 2, ink);
+        r(5, 4, 14, 9, snow);
+        r(7, 2, 10, 3, snow);
+        r(9, 5, 12, 8, ink);
+        r(10, 6, 10, 5, "#35426a");
+        r(12, 7, 2, 3, "#97ffe3");
+        r(17, 7, 2, 3, "#97ffe3");
+        r(5, 13, 13, 8, ink);
+        r(7, 15, 9, 5, snow);
+        r(3, 15, 4, 5, ink);
+        r(16, 15, 3, 4, ink);
+        r(6, 13, 12, 3, orange);
+        r(1, 13 - i % 2, 6, 2, orange);
+        r(0, 12 - i % 2, 3, 2, "#ffc277");
+        r(i === 2 ? 3 : 6, 20, 5, i === 3 ? 2 : 4, ink);
+        r(i === 2 ? 15 : 13, 20, 5, i === 2 ? 2 : 4, ink);
+        c.restore();
+      }
+    });
+    paint("gem", 16, 20, (r, p) => {
+      p("#fff3ae", [8, 0], [15, 9], [8, 19], [1, 9]);
+      p("#ff995e", [8, 3], [13, 9], [8, 16], [3, 9]);
+      p("#fffaca", [8, 3], [8, 10], [3, 9]);
+      r(0, 1, 2, 2, "white");
+      r(14, 15, 2, 2, "white");
+    });
+    paint("gate", 28, 44, (r, p) => {
+      for (let [i, color] of [
+        [0, "#29264c"],
+        [2, "#94f9dc"],
+        [3, "#48407a"],
+        [6, "#232544"]
+      ]) {
+        r(i, 9, 28 - 2 * i, 35, color);
+        r(4 + i, 4 + i, 20 - 2 * i, 12, color);
+        r(9, 1 + i, 10, 10, color);
+      }
+      for (let i = 0; i < 5; i++) r(11 + i, 20 + i, 2, 10 - 2 * i, "#92ffda");
+    });
+  }
+
+  // engine/view.js
+  function render(g2, canvas, debug = {}) {
+    let ctx = canvas.getContext("2d"), nodes = g2.nodes.filter((n) => n.active);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    let cam = g2.camera?.active ? g2.camera : nodes.find((n) => n.type === "Camera2D");
+    g2.view = cam;
+    if (cam) {
+      ctx.translate(g2.width / 2, g2.height / 2);
+      ctx.scale(cam.zoom, cam.zoom);
+      ctx.translate(-cam.world.x, -cam.world.y);
+    }
+    function draw(id, s, x, y, w, h) {
+      let img = g2.assets.get(id);
+      ctx.drawImage(img, ...s || [0, 0, img.width, img.height], x, y, w, h);
+    }
+    for (let n of nodes.filter(
+      (n2) => n2.visible && ["Sprite2D", "AnimatedSprite2D", "Tilemap2D"].includes(n2.type)
+    ).sort((a, b) => a.z - b.z)) {
+      ctx.save();
+      let chain = [];
+      for (let p = n; p; p = p.parent) chain.unshift(p);
+      for (let p of chain) {
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation * Math.PI / 180);
+        ctx.scale(p.sx, p.sy);
+        ctx.globalAlpha *= p.opacity;
+      }
+      if (n.type === "Tilemap2D")
+        n.cells.forEach(
+          (r, y) => r.forEach((id, x) => {
+            let t = n.tiles[id];
+            if (t?.asset)
+              draw(t.asset, t.sheet, x * n.cellW, y * n.cellH, n.cellW, n.cellH);
+          })
+        );
+      else {
+        let f = n.current || {};
+        if (!f.asset && !n.asset) {
+          ctx.restore();
+          continue;
+        }
+        ctx.translate(n.flipX ? n.w : 0, n.flipY ? n.h : 0);
+        ctx.scale(n.flipX ? -1 : 1, n.flipY ? -1 : 1);
+        draw(
+          f.asset || n.asset,
+          f.sheet || n.sheet,
+          0,
+          0,
+          f.w || n.w,
+          f.h || n.h
+        );
+      }
+      ctx.restore();
+    }
+    function line(a, b, color) {
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 2;
+    for (let n of nodes) {
+      if (debug.physics && n.isShape) {
+        let { x, y, w, h } = rect(n);
+        ctx.strokeStyle = {
+          trigger: "#ffe265",
+          solid: "#45ffdf",
+          oneWay: "#ff749f"
+        }[n.kind];
+        ctx.strokeRect(x, y, w, h);
+      }
+      if (debug.physics && n.type === "PhysicsBody2D") {
+        let p = n.world;
+        line(p, { x: p.x + n.vx * 0.13, y: p.y + n.vy * 0.13 }, "#fafafa");
+      }
+      if (debug.paths && n.type === "Path2D") {
+        let prev;
+        ctx.fillStyle = "#ffefaf";
+        for (let q of n.points) {
+          let p = n.absolute ? q : n.toWorld(q);
+          if (prev) line(prev, p, "#ffefaf");
+          ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
+          prev = p;
+        }
+      }
+    }
+    if (debug.physics)
+      for (let pair of g2.physics.contacts.values())
+        for (let h of pair) {
+          let { x, y, w, h: height } = rect(h.self);
+          let p = { x: x + w / 2, y: y + height / 2 };
+          line(
+            p,
+            { x: p.x + h.normal.x * 26, y: p.y + h.normal.y * 26 },
+            "#ff6a85"
+          );
+        }
+    ctx.restore();
+  }
+  function mount(g2, canvas, debug = {}) {
+    canvas.width = g2.width;
+    canvas.height = g2.height;
+    let last = performance.now(), count = 0, start = last, raf, controller = new AbortController();
+    const listen = (obj, type, fn) => obj.addEventListener(type, fn, { signal: controller.signal });
+    let inputs = Object.values(g2.inputs), clear = () => inputs.forEach((i) => i.clear());
+    listen(window, "blur", clear);
+    listen(
+      window,
+      "pointerup",
+      (e) => inputs.forEach((i) => i.key("Mouse" + e.button, false))
+    );
+    listen(window, "gamepaddisconnected", clear);
+    listen(document, "focusin", (e) => {
+      if (e.target !== canvas) clear();
+    });
+    let focused = () => document.activeElement === canvas || document.activeElement === document.body;
+    for (let t of ["keydown", "keyup"])
+      listen(window, t, (e) => {
+        if (!focused() || e.repeat || t === "keydown" && (e.metaKey || e.ctrlKey || e.altKey))
+          return;
+        if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
+          e.code
+        ))
+          e.preventDefault();
+        for (let i of inputs) i.key(e.code, t === "keydown");
+      });
+    for (let t of ["pointermove", "pointerdown", "pointerup"])
+      listen(canvas, t, (e) => {
+        let r = canvas.getBoundingClientRect(), p = {
+          x: (e.clientX - r.left) * g2.width / r.width,
+          y: (e.clientY - r.top) * g2.height / r.height
+        };
+        for (let i of inputs) {
+          i.pointer = p;
+          if (t !== "pointermove") i.key("Mouse" + e.button, t === "pointerdown");
+        }
+        if (t === "pointerdown") {
+          canvas.focus();
+          debug.pick?.(g2.view ? g2.view.fromScreen(p) : p);
+        }
+      });
+    function frame(now) {
+      let dt = (now - last) / 1e3;
+      last = now;
+      if (now - start >= 500) {
+        g2.fps = Math.round(count * 1e3 / (now - start));
+        count = 0;
+        start = now;
+      }
+      count++;
+      try {
+        if (focused() && document.hasFocus()) {
+          let pads = navigator.getGamepads?.() || [];
+          for (let i of inputs) i.poll(pads[i.pad]);
+        }
+        g2.frame(dt);
+        for (let n of g2.nodes) if (n.type === "AudioPlayer" && n.active) n.sync();
+        render(g2, canvas, debug);
+      } catch (e) {
+        g2.pause();
+        if (!g2.logs[0]?.includes(e.message)) g2.error(null, e);
+      }
+      debug.update?.(now);
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+    return () => {
+      controller.abort();
+      cancelAnimationFrame(raf);
+      g2.end();
+    };
+  }
+
+  // engine/studio.js
+  var $ = (id) => document.getElementById(id);
+  function el(p, t, text) {
+    let n = document.createElement(t);
+    if (text != null) n.textContent = text;
+    p.append(n);
+    return n;
+  }
+  var fields = {
+    PhysicsBody2D: "mode vx vy ax ay gravityScale mass groundFriction airFriction restitution physicsEnabled grounded touchingWallLeft touchingWallRight touchingCeiling vars",
+    Collider2D: "kind w h layer mask",
+    Trigger2D: "kind w h layer mask",
+    Timer: "duration repeat running remaining",
+    AnimatedSprite2D: "state clip frame running speed loop opacity z",
+    Sprite2D: "w h z opacity flipX flipY",
+    Camera2D: "zoom smoothing",
+    PathFollower2D: "speed running mode distance progress index wait",
+    InputController: "context",
+    Path2D: "points",
+    AudioPlayer: "volume loop playing"
+  };
+  var read = "grounded touchingWallLeft touchingWallRight touchingCeiling remaining clip frame state distance progress index wait playing points".split(
+    " "
+  );
+  var pretty = (v) => typeof v === "number" ? String(+v.toFixed(3)) : typeof v === "object" ? JSON.stringify(v) : String(v ?? "");
+  function studio(g2) {
+    let canvas = document.querySelector("canvas"), selected, rows = [], tree = "", last = -1e3, debug = {}, main = g2.inputs.main;
+    function guard(fn) {
+      try {
+        fn();
+      } catch (e) {
+        g2.error(selected, e);
+        $("logs").textContent = g2.logs.join("\n");
+      }
+    }
+    function inspect(n) {
+      if (!n) return;
+      selected = n;
+      rows = [];
+      tree = "";
+      let a = $("inspect");
+      a.replaceChildren();
+      a.scrollTop = 0;
+      el(a, "h3", n.name);
+      el(a, "small", n.type + " \xB7 ID " + n.id);
+      let owner = n;
+      while (owner.parent && !owner.definition) owner = owner.parent;
+      el(
+        a,
+        "p",
+        [n.scene?.id, owner.definition, owner.key && "key " + owner.key].filter(Boolean).join(" / ")
+      );
+      let keys = ["enabled"];
+      if (!["ScriptNode", "Timer", "PathFollower2D", "InputController"].includes(
+        n.type
+      ))
+        keys.push("x", "y");
+      keys.push(...(fields[n.type] || "").split(" ").filter(Boolean));
+      if (n.type === "Node" || n.type === "Node2D") keys.push("vars");
+      if (n.type === "Node" && !n.parent) keys.push("session");
+      if (n.type === "ScriptNode")
+        keys.push(
+          "priority",
+          ...Object.keys(n.constructor.properties || {}),
+          ...Object.keys(n).filter(
+            (k) => !n.schema[k] && ["boolean", "number", "string"].includes(typeof n[k]) && ![
+              "dead",
+              "created",
+              "live",
+              "isShape",
+              "grounded",
+              "touchingWallLeft",
+              "touchingWallRight",
+              "touchingCeiling",
+              "id",
+              "name",
+              "type",
+              "script",
+              "authored",
+              "definition"
+            ].includes(k)
+          )
+        );
+      for (let k of keys) {
+        let refresh = function() {
+          if (document.activeElement === input) return;
+          if (input.type === "checkbox") input.checked = n[k];
+          else
+            input.value = pretty(
+              k === "session" ? g2.vars : d?.type === "node" ? n[k]?.authored : n[k]
+            );
+        };
+        let d = k === "session" ? { type: "object", label: "game.vars" } : n.schema[k], label = el(a, "label", d?.label || k);
+        label.title = d?.description || k;
+        let ro = read.includes(k) && n.type !== "ScriptNode" || !d;
+        let input = el(label, d?.choices ? "select" : "input");
+        if (d?.choices) {
+          for (let v of d.choices)
+            if (k !== "mode" || n.type === "PathFollower2D" === ["once", "loop", "pingpong"].includes(v))
+              el(input, "option", v);
+        }
+        if (typeof n[k] === "boolean") input.type = "checkbox";
+        if (ro) {
+          input.readOnly = true;
+          input.disabled = true;
+          label.title += " (read only)";
+        } else if (["number", "integer"].includes(d.type)) {
+          input.type = "number";
+          input.step = d.step ?? (d.type === "integer" ? 1 : "any");
+          if (d.min != null) input.min = d.min;
+          if (d.max != null) input.max = d.max;
+        }
+        input.dataset.key = k;
+        input.title = d?.description || k;
+        refresh();
+        rows.push({ k, ro, refresh });
+        input.onchange = () => guard(() => {
+          let v = input.type === "checkbox" ? input.checked : input.type === "number" ? input.valueAsNumber : ["vector2", "object"].includes(d.type) ? JSON.parse(input.value) : input.value;
+          if (k === "session") {
+            if (!v || Array.isArray(v) || typeof v !== "object")
+              throw Error("Expected keyed variables");
+            g2.vars = v;
+          } else n.edit(k, v);
+          input.setCustomValidity("");
+        });
+        input.onkeydown = (e) => {
+          if (e.key === "Enter") canvas.focus();
+          if (e.key === "Escape") {
+            input.value = pretty(n[k]);
+            canvas.focus();
+          }
+        };
+      }
+    }
+    $("save").onclick = () => {
+      let props = {};
+      for (let { k, ro } of rows)
+        if (!ro && k !== "session")
+          props[k] = selected.schema[k].type === "node" ? { ref: selected[k].authored } : selected[k];
+      let a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob(
+          [
+            JSON.stringify(
+              {
+                id: selected.authored,
+                type: selected.type,
+                definition: selected.definition,
+                persistenceKey: selected.key,
+                script: selected.script,
+                props
+              },
+              null,
+              2
+            )
+          ],
+          { type: "application/json" }
+        )
+      );
+      a.download = selected.name + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
+    };
+    $("pause").onclick = () => {
+      g2.paused ? g2.resume() : g2.pause();
+      canvas.focus();
+    };
+    $("step").onclick = () => {
+      g2.pause();
+      guard(() => g2.step());
+      canvas.focus();
+    };
+    $("scale").onchange = (e) => {
+      g2.scale = +e.target.value;
+      canvas.focus();
+    };
+    for (let k of ["paths", "physics"])
+      $(k).onchange = (e) => {
+        debug[k] = e.target.checked;
+        canvas.focus();
+      };
+    debug.pick = (p) => {
+      let hit = g2.physics.overlapPoint(p, { triggers: true }).at(-1);
+      if (hit) inspect(hit.entity);
+    };
+    let dialog = document.querySelector("dialog"), capture, previous;
+    function profile() {
+      let p = $("profiles");
+      p.replaceChildren();
+      for (let [k, v] of Object.entries(main.actions)) {
+        let row = el(p, "div", k + "  ");
+        if (v.type === "button")
+          el(row, "button", "Listen").onclick = (e) => {
+            e.preventDefault();
+            capture = k;
+            $("feedback").textContent = "Waiting for " + k + "\u2026";
+          };
+        let input = el(row, "textarea");
+        input.value = JSON.stringify(v.bindings);
+        input.onchange = () => {
+          try {
+            main.bind(k, JSON.parse(input.value));
+            save();
+          } catch (e) {
+            $("feedback").textContent = e.message;
+            profile();
+          }
+        };
+      }
+    }
+    let storage = "skiff:" + location.pathname;
+    function save() {
+      guard(() => localStorage.setItem(storage, main.save()));
+      $("feedback").textContent = "Saved on this browser.";
+    }
+    guard(() => {
+      let s = localStorage.getItem(storage);
+      if (s) main.load(s);
+    });
+    function bind(code) {
+      let other = !code.startsWith("Pad");
+      main.bind(capture, [
+        { control: code },
+        ...main.actions[capture].bindings.filter(
+          (b) => b.control?.startsWith("Pad") === other
+        )
+      ]);
+      capture = null;
+      profile();
+      save();
+    }
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (capture && e.code !== "Escape") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          bind(e.code);
+        }
+      },
+      true
+    );
+    $("bind").onclick = () => {
+      previous = g2.paused;
+      g2.pause();
+      profile();
+      dialog.showModal();
+    };
+    dialog.onclose = () => {
+      capture = null;
+      g2.paused = previous;
+      canvas.focus();
+    };
+    $("reset").onclick = () => {
+      capture = null;
+      main.reset();
+      profile();
+      save();
+    };
+    debug.update = (now) => {
+      if (capture) {
+        let i = navigator.getGamepads?.()[0]?.buttons.findIndex((b) => b.pressed);
+        if (i >= 0) bind("Pad" + i);
+      }
+      if (now - last < 100) return;
+      last = now;
+      let nodes = g2.nodes, active = nodes.filter((n) => n.active);
+      if (!selected || selected.dead) inspect(g2.findByTag("player")[0] || g2.root);
+      let key = nodes.map((n) => n.id + ":" + n.active).join();
+      if (key !== tree) {
+        tree = key;
+        let nav = $("tree");
+        nav.replaceChildren();
+        for (let n of nodes) {
+          let depth = 0;
+          for (let p = n.parent; p; p = p.parent) depth++;
+          let button2 = el(nav, "button");
+          button2.style.paddingLeft = 6 + depth * 13 + "px";
+          el(
+            button2,
+            "i",
+            {
+              ScriptNode: "\u0192",
+              PhysicsBody2D: "\u25C7",
+              Collider2D: "\u25A1",
+              Trigger2D: "\u25A7",
+              AnimatedSprite2D: "\u25A3",
+              Sprite2D: "\u25A7",
+              Timer: "\u25F7",
+              Path2D: "\u2301"
+            }[n.type] || "\xB7"
+          );
+          button2.append(n.name);
+          button2.title = n.type + " \xB7 " + n.id;
+          button2.className = n.active ? "" : "off";
+          button2.setAttribute("aria-current", n === selected);
+          button2.onclick = () => {
+            inspect(n);
+            canvas.focus();
+          };
+        }
+        let chosen = nav.querySelector("[aria-current=true]");
+        if (chosen && (chosen.offsetTop < nav.offsetTop + nav.scrollTop || chosen.offsetTop + chosen.offsetHeight + 100 > nav.offsetTop + nav.scrollTop + nav.clientHeight))
+          nav.scrollTop = chosen.offsetTop - nav.offsetTop - nav.clientHeight * 0.35;
+      }
+      for (let r of rows) r.refresh();
+      $("status").textContent = (g2.paused ? "\u25CC Paused" : "\u25CF Live") + "   \xB7   " + (g2.fps || 0) + " fps";
+      $("pause").textContent = g2.paused ? "\u25B6 Resume" : "\u2161\u3000Pause";
+      $("level").textContent = "Scene  /  " + g2.scene.id;
+      $("count").textContent = active.length + " active";
+      $("stats").textContent = (g2.ms || 0).toFixed(2) + " ms \xB7 " + active.filter((n) => n.type === "PhysicsBody2D").length + " bodies \xB7 " + g2.physics.shapes.length + " shapes \xB7 " + g2.dropped + " dropped";
+      $("logs").textContent = g2.logs.join("\n");
+      $("jumpKeys").textContent = main.actions.jump?.bindings[0]?.control?.replace(/^Key/, "") || "\u2014";
+      $("dashKeys").textContent = main.actions.dash?.bindings[0]?.control?.replace("ShiftLeft", "Shift").replace(/^Key/, "") || "\u2014";
+      let a = $("actions");
+      a.replaceChildren();
+      for (let [k, v] of Object.entries(main.values)) {
+        let row = el(a, "div", k);
+        let edge = main.recent[k];
+        if (edge && now - edge.at < 220) row.title = "Most recent edge";
+        else edge = null;
+        el(
+          row,
+          "code",
+          v?.held !== void 0 ? [
+            v.pressed ? "pressed" : edge?.pressed ? "press \xB7" : "",
+            v.held ? "held " + v.duration.toFixed(2) + "s" : "",
+            v.released ? "released" : edge?.released ? "release" : ""
+          ].filter(Boolean).join(" ") || "idle" : typeof v === "number" ? pretty(v) : pretty(v.x) + " , " + pretty(v.y)
+        );
+      }
+    };
+    canvas.focus();
+    return mount(g2, canvas, debug);
+  }
+
+  // demo/main.js
+  var g = project();
+  art(g.assets);
+  g.switchScene("bay");
+  g.log(
+    "Glass Harbor ready. Collect the gold shards and reach the gate to the right."
+  );
+  studio(g);
+})();
+</script>
+  </body>
+</html>

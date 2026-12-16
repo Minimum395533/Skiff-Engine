@@ -1,0 +1,61 @@
+PASS 1
+PASS 2
+PASS 3
+PASS 4
+PASS 5
+PASS 6
+PASS 7
+PASS 8
+PASS 9
+PASS 10
+PASS 11
+PASS 12
+PASS 13
+PASS 14
+PASS 15
+PASS 16
+PASS 17
+PASS 18
+PASS 19
+PASS 20
+PASS 21
+PASS 22
+PASS 23
+PASS 24
+PASS 25
+PASS 26
+PASS 27
+PASS 28
+PASS 29
+PASS 30
+PASS 31
+PASS 33
+PASS 34
+PASS 35
+PASS 36
+PASS 39
+PASS 43
+PASS 44
+PASS 45
+PASS 46
+PASS 47
+PASS 38
+Controller simulation { x: 93, y: 354 } { shards: 2, facing: 1, used: true } dusk
+Keyboard simulation { x: 93, y: 354 } { shards: 2, facing: 1, used: true } dusk
+PASS 42
+PASS platform / obstruction
+PASS platform / vertical ride
+PASS quick tap and disconnect
+PASS validation / transfer failure
+PASS reparent and transforms
+PASS exposed property / direct edit
+PASS independent playable game
+PASS timer and event reentrancy
+PASS path controls and free follower
+PASS tile collision and negative offset
+PASS context and quick binding validation
+PASS animation events and independent sizes
+PASS repeat transitions with unplaced persistent actor
+PASS malformed data and missing resources
+PASS project definitions remain isolated
+PASS scene assignments and lifecycle counters
