@@ -991,3 +991,61 @@ main[data-view="code"] #visual {
 #tray[inert] {
   opacity: 0.55;
 }
+.build {
+  font-size: 12px;
+  border: 1px solid #c6d3df;
+  background: white;
+  padding: 5px 9px;
+  margin-left: 5px;
+  color: #175b68;
+}
+#define {
+  color: #ffd6ea;
+}
+dialog:has(.composer) {
+  width: min(850px, 95vw);
+}
+.slot {
+  border-left: 4px solid #50d2ae;
+  padding: 5px 0 4px 10px;
+  background: #123b3f33;
+  min-width: 230px;
+}
+.slothead {
+  display: grid;
+  grid-template-columns: minmax(68px, 1fr) minmax(70px, 1fr) minmax(110px, 2fr);
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.slothead input,
+.slothead select {
+  min-width: 0;
+  width: 100%;
+}
+.branches {
+  margin-top: 4px;
+}
+.composer {
+  overflow: auto;
+}
+.callback {
+  background: #8b4188;
+  padding: 7px;
+  border-radius: 9px;
+  max-width: 100%;
+}
+.createvar {
+  color: #fff;
+  background: #884124;
+}
+.build:hover:not(:disabled) {
+  color: #fff;
+}
+.callback .stack {
+  margin: 6px 0 0;
+  padding-left: 6px;
+}
+#content > .build {
+  margin: 4px 0 10px;
+}

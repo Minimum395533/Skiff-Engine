@@ -184,6 +184,9 @@ function trace(factory, pad) {
       p.vy,
       a.canDash,
       p.vars.shards,
+      p.vars.facing,
+      p.getComponent("pose").state,
+      p.getComponent("pose").flipX,
       g.scene.id,
       p === g.scene.get("player"),
       input.values.dash.pressed,
@@ -226,6 +229,108 @@ try {
     return (
       await import(pathToFileURL(join(dir, "demo", "factory" + key + ".js")))
     ).project;
+  }
+  if (process.env.BUILT) {
+    function interactions(factory) {
+      const g = factory();
+      for (const key of [
+        "pilot",
+        "gem",
+        "ground",
+        "ledge",
+        "block",
+        "dawn",
+        "night",
+        "gate",
+        "lift",
+      ])
+        g.assets.add(key, {});
+      g.switchScene("bay");
+      let p = g.scene.get("player"),
+        k = g.inputs.main,
+        out = [];
+      function tick() {
+        g.step();
+        out.push([
+          p.vx,
+          p.vy,
+          p.getComponent("Dash").canDash,
+          p.vars.shards,
+          g.scene.id,
+          p.getComponent("pose").state,
+        ]);
+      }
+      tick();
+      p.vars.facing = -1;
+      k.key("ShiftLeft", true);
+      tick();
+      assert.equal(p.vx, -800);
+      k.key("ShiftLeft", false);
+      tick();
+      k.key("KeyW", true);
+      k.key("ShiftLeft", true);
+      tick();
+      assert(p.vy > -750);
+      k.key("ShiftLeft", false);
+      k.key("KeyW", false);
+      let gate = g.scene.get("portal").getComponent("Gate"),
+        gem = g.scene.get("crystal");
+      gate.onCollisionEnter({ entity: gem });
+      tick();
+      assert.equal(g.scene.id, "bay");
+      const pickup = gem.getComponent("Collect");
+      pickup.onCollisionEnter({ entity: gem });
+      assert(!gem.dead);
+      pickup.onCollisionEnter({ entity: p });
+      tick();
+      assert.equal(p.vars.shards, 1);
+      assert(gem.dead);
+      gate.onCollisionEnter({ entity: p });
+      tick();
+      assert.equal(g.scene.id, "dusk");
+      g.scene
+        .get("portal")
+        .getComponent("Gate")
+        .onCollisionEnter({ entity: p });
+      tick();
+      assert.equal(g.scene.id, "bay");
+      return out;
+    }
+    const built = await factory(
+      "built",
+      readFileSync(process.env.BUILT, "utf8"),
+    );
+    assert.deepEqual(interactions(built), interactions(project));
+    {
+      let g = built();
+      g.prefabs.player.nodes.push({
+        type: "ScriptNode",
+        script: "Nested",
+        id: "Nested",
+        parent: "hero",
+      });
+      for (let key of [
+        "pilot",
+        "gem",
+        "ground",
+        "ledge",
+        "block",
+        "dawn",
+        "night",
+        "gate",
+        "lift",
+      ])
+        g.assets.add(key, {});
+      g.switchScene("bay");
+      for (let i = 0; i < 60; i++) g.step();
+      assert.deepEqual(
+        g.logs.map((l) => l.split(" · ").at(-1)),
+        ["Ready", "4", "2", "0"],
+      );
+    }
+    for (let pad of [false, true])
+      assert.deepEqual(trace(built, pad), trace(project, pad));
+    console.log("PASS built vs handwritten 360 ticks, keyboard and controller");
   }
   const restored = await factory(
     "restored",

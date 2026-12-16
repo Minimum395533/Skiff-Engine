@@ -222,17 +222,41 @@ export class Editor {
     this.refresh();
   }
 }
-export function register(files, name) {
+// Only modify statically identifiable data(...) records. Never evaluate a project.
+function targets(doc) {
+  const list = [];
+  walk(doc.ast, (n) => {
+    if (n.type !== "CallExpression" || n.callee.name !== "data") return;
+    const ids = new Map();
+    for (let arg of n.arguments) {
+      if (arg.type !== "CallExpression") continue;
+      const id = arg.arguments[0]?.value;
+      if (
+        typeof id !== "string" ||
+        !["node", "solid", "behavior"].includes(arg.callee.name)
+      )
+        continue;
+      if (!ids.has(id) || arg.callee.name === "behavior") ids.set(id, arg);
+    }
+    for (let [id, anchor] of ids) list.push({ id, anchor, record: n });
+  });
+  return list;
+}
+export function attachmentTargets(source) {
+  const list = targets(read(source));
+  return list
+    .filter((a) => list.filter((b) => a.id === b.id).length === 1)
+    .map((t) => t.id);
+}
+export function register(files, name, target = "hero", priority = 0) {
   const changes = {};
   const script = read(files["scripts.js"]),
     project = read(files["project.js"]);
   if (!script.classes.some((c) => c.id.name === name))
     throw Error("Select a behavior declared in scripts.js.");
-  let player = project.ast.body.find(
-    (n) => n.declaration?.declarations?.[0]?.id.name === "player",
-  )?.declaration.declarations[0].init;
+  const options = targets(project).filter((a) => a.id === target);
   if (
-    player?.callee?.name !== "data" ||
+    options.length !== 1 ||
     !project.ast.body.some(
       (n) =>
         n.source?.value === "./scripts.js" &&
@@ -240,22 +264,27 @@ export function register(files, name) {
           (s) =>
             s.type === "ImportNamespaceSpecifier" && s.local.name === "scripts",
         ),
+    ) ||
+    !project.ast.body.some((n) =>
+      n.declarations?.some((d) => d.id.name === "behavior"),
     )
   )
-    throw Error(
-      "Custom registry detected. Attach this behavior manually in Code.",
-    );
+    throw Error("Custom registry or ambiguous actor. Attach in Code.");
+  const { anchor, record } = options[0];
+  if (!Number.isSafeInteger(priority)) throw Error("Use an integer priority.");
   if (
-    player.arguments.some(
+    record.arguments.some(
       (a) => a.callee?.name === "behavior" && a.arguments[1]?.value === name,
     )
   )
-    throw Error("Already attached to the shared player.");
-  const anchor = player.arguments.findLast(
-    (a) => a.callee?.name === "behavior" && a.arguments[0]?.value === "hero",
-  );
-  if (!anchor) throw Error("No hero behavior insertion point.");
-  const line = 'behavior("hero", "' + name + '")';
+    throw Error("Already attached in this definition.");
+  const line =
+    "behavior(" +
+    JSON.stringify(target) +
+    ", " +
+    JSON.stringify(name) +
+    (priority ? ", " + priority : "") +
+    ")";
   changes["project.js"] = patch(project.source, [
     {
       start: anchor.end,

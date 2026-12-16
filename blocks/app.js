@@ -1,4 +1,11 @@
 import {
+  checkName,
+  freshTemplate,
+  vocabulary,
+  symbols,
+  compile,
+} from "./builder.js";
+import {
   Editor,
   read,
   walk,
@@ -12,6 +19,7 @@ import {
   literal,
   newline,
   register,
+  attachmentTargets,
 } from "./model.js";
 import { hooks, params, actions, docLinks } from "./catalog.js";
 const $ = (id) => document.getElementById(id),
@@ -420,9 +428,231 @@ function fallback(p, n) {
 function label(p, s, c = "verb") {
   return make(p, "span", c, s);
 }
+function compose(body, anchor, hook, existing, target = false) {
+  const pos = existing?.start ?? anchor?.start ?? body.end - 1;
+  const library = vocabulary(ed.doc, current(), pos, manifest);
+  const revision = ed.revision,
+    owner = ed;
+  modal(existing ? "Build a value" : "Build a block");
+  const root = div(content, "composer");
+  const preview = make(content, "pre", "", "Choose a block");
+  let build;
+  function refresh() {
+    try {
+      preview.textContent = build();
+    } catch (e) {
+      preview.textContent = e.message;
+    }
+  }
+  function slot(parent, title, mode = "value", original) {
+    const box = div(parent, "slot");
+    const row = div(box, "slothead");
+    make(row, "strong", "", title);
+    let getter;
+    if (["name", "index", "handle"].includes(mode)) {
+      const input = make(row, "input");
+      input.placeholder = mode === "index" ? "i" : "Name";
+      input.oninput = refresh;
+      return () => checkName(input.value.trim(), mode === "handle", current());
+    }
+    const finder = make(row, "input");
+    finder.placeholder = "Filter…";
+    finder.setAttribute("aria-label", "Filter " + title);
+    const menu = make(row, "select");
+    menu.setAttribute("aria-label", title);
+    const kids = div(box, "branches");
+    const entries = library.filter((a) =>
+      mode === "statement"
+        ? a.kind !== "value"
+        : mode === "target"
+          ? a.write
+          : ["value", "both"].includes(a.kind),
+    );
+    if (mode === "value") {
+      entries.unshift(
+        ...["Number", "Text", "True", "False", "Null"].map((title) => ({
+          title,
+          group: "Literal",
+        })),
+      );
+      if (original)
+        entries.unshift({ title: "Keep current value", group: "Original" });
+    }
+    function list() {
+      menu.replaceChildren();
+      option(menu, "", "Choose…");
+      let groups = new Map();
+      entries.forEach((a, i) => {
+        if (
+          !(a.group + " " + a.title)
+            .toLowerCase()
+            .includes(finder.value.trim().toLowerCase())
+        )
+          return;
+        if (!groups.has(a.group)) {
+          const g = make(menu, "optgroup");
+          g.label = a.group;
+          groups.set(a.group, g);
+        }
+        option(groups.get(a.group), String(i), a.title);
+      });
+    }
+    finder.oninput = () => {
+      list();
+      kids.replaceChildren();
+      getter = null;
+      refresh();
+    };
+    list();
+    menu.onchange = () => {
+      const a = entries[menu.value];
+      kids.replaceChildren();
+      getter = null;
+      if (!a) return refresh();
+      if (a.group === "Original") getter = () => "(" + original + ")";
+      else if (a.group === "Literal") {
+        if (["Text", "Number"].includes(a.title)) {
+          const input = make(kids, "input");
+          input.placeholder = a.title;
+          input.type = a.title === "Number" ? "number" : "text";
+          input.oninput = refresh;
+          getter = () => {
+            if (a.title === "Text") return JSON.stringify(input.value);
+            if (!input.value || !Number.isFinite(Number(input.value)))
+              throw Error("Enter a number.");
+            return String(Number(input.value));
+          };
+        } else getter = () => a.title.toLowerCase();
+      } else {
+        if (["While", "Do until"].includes(a.title))
+          make(
+            kids,
+            "p",
+            "warn",
+            "Starts with a safety break. Add a terminating condition before removing it. Loops run within one tick.",
+          );
+        const reads = a.slots.map((k, i) =>
+          slot(
+            kids,
+            k,
+            ["index", "handle", "name"].includes(k) &&
+              [
+                "Count down",
+                "Repeat",
+                "Create local",
+                "For each",
+                "Listen with handle",
+                "Unsubscribe",
+              ].includes(a.title)
+              ? k
+              : k === "target"
+                ? "target"
+                : "value",
+            i === 0 && mode === "value" ? original : null,
+          ),
+        );
+        getter = () => {
+          let values = reads.map((f) => f());
+
+          if (
+            [
+              "actor · setVelocity",
+              "entity · setVelocity",
+              "entity · addVelocity",
+              "entity · applyImpulse",
+              "entity · applyForce",
+            ].includes(a.title) &&
+            values.some((x) => /^(true|false|null|"|\[|\(\{)/.test(x))
+          )
+            throw Error("Choose numbers for both axes.");
+          let s = compile(a, values);
+          return mode === "statement" && a.kind !== "statement" ? s + ";" : s;
+        };
+      }
+      refresh();
+    };
+    if (original && mode === "value") {
+      menu.value = "0";
+      menu.onchange();
+    }
+    return () => {
+      if (!getter) throw Error("Choose " + title + ".");
+      return getter();
+    };
+  }
+  build = slot(
+    root,
+    existing ? "Value" : "Block",
+    existing ? (target ? "target" : "value") : "statement",
+    existing ? text(existing) : null,
+  );
+  confirmBtn(existing ? "Replace value" : "Insert block", () => {
+    if (ed !== owner || ed.revision !== revision)
+      throw Error("The module changed. Reopen the builder.");
+    let s = build();
+    if (existing) return replace(existing, target ? s : "(" + s + ")");
+    let before = ed.source,
+      pad = anchor ? newline(before) + indent(before, anchor) : "";
+    let next = anchor
+      ? patch(before, [
+          {
+            start: anchor.start,
+            end: anchor.start,
+            text: s.split("\n").join(pad) + pad,
+          },
+        ])
+      : insertIn(ed.doc, body, s);
+    let ok = false,
+      at = anchor ? body.body.indexOf(anchor) : body.body.length;
+    walk(read(next).ast, (n) => {
+      if (
+        n.start === body.start &&
+        n.type === "BlockStatement" &&
+        n.body.length === body.body.length + 1
+      )
+        ok = body.body.every(
+          (x, i) => text(x) === slice(next, n.body[i < at ? i : i + 1]),
+        );
+    });
+    if (!ok)
+      throw Error(
+        "Cannot safely separate these statements. Check the surrounding code.",
+      );
+    activeMethod = hook;
+    setSource(next);
+  });
+}
+function defineMethod() {
+  if (!current()) throw Error("Select a behavior.");
+  modal("Define my block");
+  const name = field("Block name"),
+    args = field("Input names, separated by commas");
+  confirmBtn("Create block", () => {
+    const key = checkName(name.value.trim(), true, current());
+    const names = args.value.trim()
+      ? args.value.split(",").map((s) => checkName(s.trim()))
+      : [];
+    if (names.length !== new Set(names).size)
+      throw Error("Each input needs a unique name.");
+    activeMethod = key;
+    setSource(
+      insertIn(ed.doc, current().body, key + "(" + names.join(", ") + ") {\n}"),
+    );
+    $("scroll").scrollTop = $("scroll").scrollHeight;
+  });
+}
+$("define").onclick = () => safe(defineMethod);
+
 function changeValue(n, key) {
   locate(n);
   modal("Edit " + (key || "value"));
+  if (!key)
+    btn(
+      content,
+      "Build a value",
+      () => compose(null, null, null, n),
+      "choice input",
+    );
   let choices =
     typeof n.value === "boolean"
       ? ["true", "false"]
@@ -490,6 +720,13 @@ function changeValue(n, key) {
 function changeName(n) {
   locate(n);
   modal("Local variable");
+  if (!binding(ed.doc, n)?.identifiers.includes(n))
+    btn(
+      content,
+      "Build a value",
+      () => compose(null, null, null, n),
+      "choice input",
+    );
   const v = field("Rename in this scope", n.name);
   let variable = binding(ed.doc, n);
   if (variable)
@@ -637,11 +874,29 @@ function expr(p, n) {
       label(q, ")");
       return;
     }
+    case "SpreadElement":
+      label(p, "…");
+      expr(p, n.argument);
+      return;
+    case "ArrowFunctionExpression": {
+      if (n.async || !n.params.every((a) => a.type === "Identifier"))
+        return fallback(p, n);
+      const q = div(p, "callback");
+      label(q, "When called · " + n.params.map(text).join(", "));
+      if (n.body.type === "BlockStatement")
+        statements(div(q, "stack"), n.body, activeMethod);
+      else expr(q, n.body);
+      return;
+    }
     case "ObjectExpression":
     case "ObjectPattern": {
       let q = div(p, "socket");
       label(q, "{");
       for (let a of n.properties) {
+        if (a.type === "SpreadElement") {
+          expr(q, a);
+          continue;
+        }
         if (
           a.type !== "Property" ||
           a.method ||
@@ -793,6 +1048,15 @@ function socket(n) {
     )
       target = true;
   });
+  btn(
+    content,
+    "Build a value",
+    () => compose(null, null, null, n, target),
+    "choice input",
+  );
+  for (let [path, v] of symbols(ed.doc, current(), n.start).vars)
+    if (!target || v.writable)
+      btn(content, v.title, () => replace(n, path), "choice data");
   if (target) {
     multiplier.remove();
     m.parentElement.remove();
@@ -832,7 +1096,14 @@ function statement(parent, n, body, hook) {
       ? "motion"
       : n.type === "IfStatement" ||
           n.type === "ReturnStatement" ||
-          n.type === "ForOfStatement"
+          [
+            "ForOfStatement",
+            "ForStatement",
+            "WhileStatement",
+            "DoWhileStatement",
+            "BreakStatement",
+            "ContinueStatement",
+          ].includes(n.type)
         ? "logic"
         : text(n).includes("this.input")
           ? "input"
@@ -841,10 +1112,43 @@ function statement(parent, n, body, hook) {
     p = div(unit, "bits");
   unit.addEventListener("click", () => (activeMethod = hook));
   if (body) snapTarget(unit, body, n, hook);
-  if (n.type === "IfStatement" || n.type === "ForOfStatement")
+  if (
+    [
+      "IfStatement",
+      "ForOfStatement",
+      "ForStatement",
+      "WhileStatement",
+      "DoWhileStatement",
+    ].includes(n.type)
+  )
     unit.classList.add("wrap");
-  if (n.type === "ReturnStatement") unit.classList.add("cap");
-  if (n.type === "VariableDeclaration") {
+  if (
+    ["ReturnStatement", "BreakStatement", "ContinueStatement"].includes(n.type)
+  )
+    unit.classList.add("cap");
+  if (
+    n.type === "ForStatement" &&
+    n.init?.type === "VariableDeclaration" &&
+    n.init.declarations.length === 1
+  ) {
+    const d = n.init.declarations[0];
+    label(p, "for " + n.init.kind);
+    expr(p, d.id);
+    label(p, "from");
+    expr(p, d.init);
+    label(p, "while");
+    expr(p, n.test);
+    label(p, "step");
+    expr(p, n.update);
+  } else if (["WhileStatement", "DoWhileStatement"].includes(n.type)) {
+    label(p, n.type === "WhileStatement" ? "while" : "do, then repeat while");
+    expr(p, n.test);
+  } else if (
+    ["BreakStatement", "ContinueStatement"].includes(n.type) &&
+    !n.label
+  ) {
+    label(p, n.type === "BreakStatement" ? "break" : "continue");
+  } else if (n.type === "VariableDeclaration") {
     label(
       p,
       n.kind === "let"
@@ -894,7 +1198,15 @@ function statement(parent, n, body, hook) {
     "tiny more",
     "Edit, reorder or delete",
   );
-  if (n.type === "IfStatement" || n.type === "ForOfStatement") {
+  if (
+    [
+      "IfStatement",
+      "ForOfStatement",
+      "ForStatement",
+      "WhileStatement",
+      "DoWhileStatement",
+    ].includes(n.type)
+  ) {
     for (let child of [n.consequent || n.body, n.alternate].filter(Boolean)) {
       if (child === n.alternate) label(div(unit, "bits"), "Otherwise");
       let stack = div(unit, "stack");
@@ -915,10 +1227,47 @@ function statements(p, body, hook) {
     },
     "add",
   );
+  btn(
+    p,
+    "Build…",
+    () => compose(body, null, hook),
+    "build",
+    "Combine expressions, variables, loops and API calls",
+  );
 }
 function commands(n, body, hook) {
   locate(n);
   modal("Statement");
+  if (body)
+    btn(
+      content,
+      "Build before this block",
+      () => compose(body, n, hook),
+      "choice logic",
+    );
+  const parts =
+    n.type === "IfStatement" ||
+    n.type === "WhileStatement" ||
+    n.type === "DoWhileStatement"
+      ? [n.test]
+      : n.type === "ReturnStatement"
+        ? [n.argument]
+        : n.type === "VariableDeclaration"
+          ? n.declarations.map((d) => d.init)
+          : n.type === "ExpressionStatement"
+            ? n.expression.type === "AssignmentExpression"
+              ? [n.expression.right]
+              : n.expression.arguments || []
+            : [];
+  parts.forEach((a, i) => {
+    if (a && a.type !== "SpreadElement")
+      btn(
+        content,
+        "Build value " + (i + 1),
+        () => compose(null, null, hook, a),
+        "choice input",
+      );
+  });
   make(content, "pre", "", text(n));
   btn(content, "Edit JavaScript", () => rawEdit(n), "choice raw");
   if (!body) {
@@ -1019,6 +1368,7 @@ function draw() {
     );
   }
   let c = current();
+  $("define").disabled = !c;
   $("setting").disabled = !c;
   $("title").textContent = c?.id.name || "Module code";
   $("event").disabled = !c;
@@ -1152,13 +1502,23 @@ function setting() {
       ["boolean", "Boolean"],
       ["string", "Text"],
       ["vector2", "Direction or position"],
+      ["enum", "Choice"],
+      ["asset", "Asset ID"],
     ]),
     val = field("Default", "100");
+  const choices = field("Choice labels, separated by commas", "idle, run");
+  choices.parentElement.hidden = true;
   kind.onchange = () => {
+    choices.parentElement.hidden = kind.value !== "enum";
+
     val.value =
-      { boolean: "true", string: "move", vector2: '{"x":0,"y":0}' }[
-        kind.value
-      ] || "100";
+      {
+        boolean: "true",
+        string: "move",
+        enum: "idle",
+        asset: manifest.assets[0] || "image",
+        vector2: '{"x":0,"y":0}',
+      }[kind.value] || "100";
   };
   confirmBtn(
     "Add setting",
@@ -1180,13 +1540,19 @@ function setting() {
         ].includes(key.value)
       )
         throw Error("Choose an unused JavaScript setting name.");
-      let v = kind.value === "string" ? val.value : JSON.parse(val.value);
+      checkName(key.value, true, c);
+      const string = ["string", "enum", "asset"].includes(kind.value);
+      let v = string ? val.value : JSON.parse(val.value);
+      const options = choices.value.split(",").map((v) => v.trim());
+      if (kind.value === "enum" && !options.includes(v))
+        throw Error("Choose one of the labels for the default.");
+
       if (
         kind.value === "integer"
           ? !Number.isInteger(v)
           : kind.value === "vector2"
             ? !Number.isFinite(v?.x) || !Number.isFinite(v?.y)
-            : typeof v !== kind.value
+            : !string && typeof v !== kind.value
       )
         throw Error("Default does not match type.");
       const entry =
@@ -1195,6 +1561,7 @@ function setting() {
         kind.value +
         '", default: ' +
         JSON.stringify(v) +
+        (kind.value === "enum" ? ", choices: " + JSON.stringify(options) : "") +
         " }";
       const prop = c.body.body.find(
         (n) => n.static && n.key.name === "properties",
@@ -1275,6 +1642,30 @@ function newClass() {
   );
 }
 $("new").onclick = () => safe(newClass);
+function dependencyNotice(title, hook) {
+  if (
+    title === "Log landing" &&
+    ![
+      "onLand",
+      "onCollisionEnter",
+      "onCollisionStay",
+      "onCollisionExit",
+    ].includes(hook)
+  )
+    return "Requires a contact parameter named hit. Choose a contact event.";
+  if (title === "Play a sound")
+    return "Check that the actor has an AudioPlayer. The demo hero has none.";
+  if (title === "Set a tile")
+    return "Requires a map named map. The demo rooms have none.";
+  if (title === "Switch scene" && hook === "onLand")
+    return "A scene change may trigger another landing. Guard the destination before switching.";
+  if (
+    title === "Listen for timeout" &&
+    ["onFixedUpdate", "onUpdate"].includes(hook)
+  )
+    return "This registers a new listener on every update. Prefer When created.";
+  return "";
+}
 function palette(groupKey = "", body, anchor, preset) {
   if (!current()) throw Error("Select a behavior first.");
   if (groupKey === "event") return eventPicker();
@@ -1328,12 +1719,29 @@ function palette(groupKey = "", body, anchor, preset) {
       .querySelector('[data-start="' + target.start + '"]')
       ?.scrollIntoView({ block: "nearest" });
   }
+  if (!preset)
+    btn(
+      content,
+      "Build a block · variables, expressions and API",
+      () =>
+        compose(
+          body || methods[where.value].value.body,
+          anchor,
+          methods[where.value].key.name,
+        ),
+      "build",
+    );
   const q = field("Find a block");
   q.placeholder = "Try floor, boost, button down, wait…";
   let list = div(content, "choices");
   function show() {
     list.replaceChildren();
-    let entries = [...actions];
+    let entries = actions.map(([key, title, source, d]) => [
+      key,
+      title,
+      freshTemplate(source, ed.doc),
+      d,
+    ]);
     if (!groupKey || groupKey === "data")
       entries.unshift([
         "data",
@@ -1375,6 +1783,9 @@ function palette(groupKey = "", body, anchor, preset) {
           modal(title);
           if (!body) content.append(where.parentElement);
           make(content, "p", "", description);
+          const notice = dependencyNotice(title, activeMethod);
+          if (notice) make(content, "p", "warn", notice);
+
           const go = (value) => {
             apply(value);
             recent = recent
@@ -1397,6 +1808,7 @@ function palette(groupKey = "", body, anchor, preset) {
                 ["__proto__", "constructor", "prototype"].includes(name.value)
               )
                 throw Error("Invalid name.");
+              checkName(name.value, scope.value === "this", current());
               go(
                 scope.value +
                   "." +
@@ -1615,11 +2027,7 @@ function finishDrag(apply) {
     const { body, anchor, hook } = stop;
     activeMethod = hook;
     let [key, title, source] = item;
-    if (
-      !source ||
-      key === "raw" ||
-      (title === "Log landing" && hook !== "onLand")
-    )
+    if (!source || key === "raw" || dependencyNotice(title, hook))
       return palette(key, body, anchor, title);
     if (
       anchor &&
@@ -1726,7 +2134,12 @@ function displayShelf() {
   $("trayTitle").textContent = query ? "Search results" : names[category];
   for (let child of $("tools").children)
     child.classList.toggle("chosen", !query && child.dataset.kind === category);
-  let entries = [...actions];
+  let entries = actions.map(([key, title, source, d]) => [
+    key,
+    title,
+    freshTemplate(source, ed.doc),
+    d,
+  ]);
   for (let name of manifest.buttons)
     for (let edge of ["pressed", "held", "released"]) {
       const action = JSON.stringify(name);
@@ -1832,6 +2245,7 @@ function projectInfo() {
   const base = {
     buttons: [],
     vectors: [],
+    axes: [],
     scenes: [],
     all: [],
     overrides: Object.create(null),
@@ -1860,6 +2274,12 @@ function projectInfo() {
       for (let p of n.init?.properties || []) {
         const key = p.key?.name || p.key?.value;
         if (!key) continue;
+        if (
+          p.value?.properties?.some(
+            (s) => s.key?.name === "type" && s.value?.value === "axis",
+          )
+        )
+          base.axes.push(key);
         if (p.value?.callee?.name === "button")
           base.controls[key] = p.value.arguments
             .map((a) => a.value)
@@ -1916,29 +2336,61 @@ $("attach").onclick = () =>
     let source = Object.fromEntries(
       [...files].map(([k, v]) => [k, v.ed.source]),
     );
-    const delta = register(source, selected);
-    if (Object.keys(delta).length !== 1)
-      throw Error("Export this class in Code before attaching.");
-    modal("Attach " + selected + " to player");
+    const targets = attachmentTargets(source["project.js"]);
+    if (!targets.length)
+      throw Error(
+        "No editable actor definitions found. Check the project registry in Code.",
+      );
+    modal("Attach " + selected);
+    const destination = select(
+      "Actor ID in shared definition",
+      targets.map((id) => [id, id]),
+      targets.includes("hero") ? "hero" : targets[0],
+    );
+    const priority = field("Priority · lower runs first", "0");
+    priority.type = "number";
     make(
       content,
       "p",
       "",
-      "This changes the shared player in both demo rooms. Save both scripts.js and project.js after reviewing the change.",
+      "Every placement of this definition will change. Save both modules after reviewing the change.",
     );
-    make(
-      content,
-      "pre",
-      "",
-      'project.js\n+ behavior("hero", "' + selected + '"),',
-    );
+    const preview = make(content, "pre");
+    const plan = () => {
+      const delta = register(
+        source,
+        selected,
+        destination.value,
+        Number(priority.value),
+      );
+      if (Object.keys(delta).length !== 1)
+        throw Error("Export this class in Code before attaching.");
+      return delta["project.js"];
+    };
+    destination.onchange = priority.oninput = () => {
+      try {
+        preview.textContent = plan()
+          .split("\n")
+          .filter((line) => !source["project.js"].split("\n").includes(line))
+          .join("\n");
+      } catch (e) {
+        preview.textContent = e.message;
+      }
+    };
+    destination.onchange();
     confirmBtn("Apply to project draft", () => {
-      files.get("project.js").ed.set(delta["project.js"]);
+      if (files.get("project.js").ed.source !== source["project.js"])
+        throw Error("Project changed. Reopen the attachment dialog.");
+      files.get("project.js").ed.set(plan());
       dialog.close();
       choose("project.js");
       switchView("code");
       let at = code.value.indexOf(
-        'behavior("hero", "' + files.get("scripts.js").selected + '")',
+        "behavior(" +
+          JSON.stringify(destination.value) +
+          ', "' +
+          files.get("scripts.js").selected +
+          '"',
       );
       if (at >= 0) {
         code.focus();
