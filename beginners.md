@@ -557,7 +557,7 @@ const sound = g.create("AudioPlayer", "Silent");
 sound.sync();                          // No-op until a sound exists.
 ```
 
-For working examples of every demo behavior, see [Move, Jump, Dash, Pose, Collect and Gate](demo/scripts.js) and [where each is attached](demo/project.js). See [the block language plan](blocks.md) for a proposed way to edit these same scripts visually.
+For working examples of every demo behavior, see [Move, Jump, Dash, Pose, Collect and Gate](demo/scripts.js) and [where each is attached](demo/project.js). [Try the block editor](blocks/README.md) to edit these scripts visually.
 
 ### Recognizing private helpers in source files
 

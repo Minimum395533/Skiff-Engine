@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Skiff · Blocks</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <a href="../" title="Back to Glass Harbor" class="logo"
+        ><svg viewBox="0 0 32 32" width="30" fill="currentColor">
+          <path d="M3 20 17 3v17zm17-11 9 11h-9zM2 23h28l-5 6H8z" /></svg
+        >Skiff</a
+      ><span class="product">Blocks</span>
+      <div id="views">
+        <button data-view="blocks">Blocks</button
+        ><button data-view="split" class="current">Split</button
+        ><button data-view="code">Code</button>
+      </div>
+      <div class="commands">
+        <button id="undo" title="Undo (Ctrl Z)" aria-label="Undo">↶</button
+        ><button id="redo" title="Redo (Ctrl Shift Z)" aria-label="Redo">
+          ↷</button
+        ><button id="open">Open JS</button
+        ><input
+          type="file"
+          accept=".js,.mjs"
+          hidden
+          multiple
+          id="files"
+        /><button id="save" class="primary">Save JS ↓</button>
+      </div>
+    </header>
+    <main data-view="split">
+      <aside>
+        <div id="source">
+          <label for="file">Module</label
+          ><select id="file"></select>
+        </div>
+        <div class="section">
+          Behaviors<button
+            class="plus"
+            id="new"
+            title="Add behavior"
+            aria-label="Add behavior"
+          >
+            +
+          </button>
+        </div>
+        <nav id="classes"></nav>
+        <div class="section">Blocks</div>
+        <div class="tools" id="tools"></div>
+        <button id="define">＋ My block</button>
+        <div class="bottom">
+          <button id="attach">Attach behavior…</button
+          ><a href="../beginners.md">Beginner guide ↗</a>
+        </div>
+      </aside>
+      <div id="tray">
+        <div class="bar"><strong id="trayTitle">Motion</strong></div>
+        <div class="shelf">
+          <input
+            id="search"
+            aria-label="Search blocks"
+            placeholder="Search blocks…"
+          />
+          <p>Drag into a stack or click to edit.</p>
+          <div id="pieces"></div>
+        </div>
+      </div>
+      <section id="visual">
+        <div class="bar">
+          <strong id="title"></strong><span id="summary"></span
+          ><button id="setting">＋ Setting</button
+          ><button id="event">＋ Event</button>
+        </div>
+        <div id="scroll"><div id="board"></div></div>
+      </section>
+      <section id="text">
+        <div class="bar">
+          <b class="js">JS</b><strong id="filename"></strong
+          ><span id="position"></span
+          ><button id="find" title="Jump to selected behavior">Locate</button>
+        </div>
+        <div id="editor">
+          <pre id="ink" aria-hidden="true"></pre>
+          <textarea
+            aria-label="JavaScript source"
+            spellcheck="false"
+            wrap="off"
+            id="code"
+            autocorrect="off"
+            autocapitalize="off"
+          ></textarea>
+          <pre id="numbers" aria-hidden="true"></pre>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <button id="diagnostics">Checks</button><span id="status" role="status"></span><span id="dirty"></span
+      ><button id="help">Shortcuts & help</button>
+    </footer>
+    <dialog>
+      <div class="bar">
+        <strong id="heading"></strong
+        ><button id="cancel" aria-label="Close">×</button>
+      </div>
+      <div id="content"></div>
+      <div id="error" role="alert"></div>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

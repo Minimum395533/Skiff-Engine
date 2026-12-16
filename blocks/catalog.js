@@ -1,0 +1,340 @@
+// Menus emit normal Skiff calls. Keep all examples discoverable from the keyboard.
+export const groups = {
+  event: "Events",
+  motion: "Movement & physics",
+  logic: "Logic",
+  input: "Input",
+  data: "Variables",
+  media: "World & media",
+  raw: "JavaScript",
+};
+export const hooks = {
+  onCreate: "When created",
+  onFixedUpdate: "Every physics step",
+  onUpdate: "Every frame",
+  onLand: "When landing",
+  onLeaveGround: "When leaving ground",
+  onCollisionEnter: "When contact begins",
+  onCollisionStay: "While touching",
+  onCollisionExit: "When contact ends",
+  onSceneEnter: "When entering a room",
+  onSceneExit: "When leaving a room",
+  onEnable: "When enabled",
+  onDisable: "When disabled",
+  onDestroy: "When destroyed",
+};
+export const params = (k) =>
+  k.includes("Collision") || k === "onLand"
+    ? "hit"
+    : k.includes("Update")
+      ? "dt"
+      : k.includes("Scene")
+        ? "room"
+        : "";
+export const docLinks = {
+  event: "all-behavior-callbacks",
+  motion: "movement-forces-and-collision-questions",
+  logic: "timers-custom-events-and-control-locks",
+  data: "5-write-a-behavior-yourself",
+  input: "actions-keys-and-controllers",
+  media: "pictures-clips-and-cameras",
+  raw: "function-cookbook",
+};
+export const catalogVersion = "0.2";
+export const velocity = {
+  owner: "PhysicsBody2D",
+  method: "setVelocity",
+  args: ["Horizontal", "Vertical"],
+  type: "number",
+  unit: "px/s",
+  returns: "void",
+  context: "fixed update or event",
+  effect: "Replaces both velocity components.",
+  aliases: "boost dash speed push",
+  example: "this.entity.setVelocity(200, -100);",
+  docs: docLinks.motion,
+};
+export const actions = [
+  [
+    "motion",
+    "Set velocity",
+    velocity.example,
+    "Horizontal and vertical speed in px/s. Negative Y moves up.",
+  ],
+  [
+    "motion",
+    "Change velocity",
+    "this.entity.addVelocity(50, 0);",
+    "Add speed to the current movement.",
+  ],
+  [
+    "motion",
+    "Jump from the floor",
+    "if (this.entity.grounded) {\n  this.entity.vy = -470;\n}",
+    "Check support before moving up.",
+  ],
+  [
+    "motion",
+    "Teleport",
+    "this.entity.setPosition(100, 100);",
+    "Move directly to world coordinates.",
+  ],
+  [
+    "motion",
+    "Apply impulse",
+    "this.entity.applyImpulse(100, 0);",
+    "Instant push divided by mass.",
+  ],
+  [
+    "motion",
+    "Apply force",
+    "this.entity.applyForce(0, -1200);",
+    "One physics step of force.",
+  ],
+  [
+    "motion",
+    "Look for ground",
+    "const floor = this.physics.raycast(this.entity.world, { x: 0, y: 1 }, 100, { exclude: [this.entity.id] });",
+    "Raycast downward for 100 px.",
+  ],
+  [
+    "input",
+    "Move with stick or keys",
+    "this.entity.vx = this.input.move.x * 220;",
+    "Read the horizontal part of a direction.",
+  ],
+  [
+    "input",
+    "Aim a dash",
+    "const aim = this.input.move.normalized;\nthis.entity.setVelocity(aim.x * 800, aim.y * 800);",
+    "Use the unit direction. No input gives zero.",
+  ],
+  [
+    "logic",
+    "If grounded",
+    "if (this.entity.grounded) {\n  this.entity.vx = 0;\n}",
+    "Only run the nested action on the floor.",
+  ],
+  [
+    "logic",
+    "If / otherwise",
+    "if (this.entity.grounded) {\n  this.entity.vx = 100;\n} else {\n  this.entity.vx = 50;\n}",
+    "Choose one of two paths.",
+  ],
+  [
+    "logic",
+    "Return early",
+    "if (!this.entity.grounded) return;",
+    "Stop here when airborne.",
+  ],
+  [
+    "logic",
+    "Repeat for each child",
+    "for (const child of this.entity.children) {\n  this.game.log(child.name, this);\n}",
+    "Loop over the children of this actor.",
+  ],
+  [
+    "logic",
+    "Start timer",
+    'this.entity.getComponent("clock").start(1);',
+    "Wait one second using the clock child.",
+  ],
+  [
+    "logic",
+    "Listen for timeout",
+    'this.entity.getComponent("clock").on("timeout", () => this.game.log("Ready", this), this);',
+    "Run a callback when the timer fires.",
+  ],
+  [
+    "logic",
+    "Send an event",
+    'this.entity.emit("coins", 1);',
+    "Notify subscribers with an amount.",
+  ],
+  [
+    "logic",
+    "Lock movement",
+    'this.lock("movement");',
+    "Ask cooperative scripts to pause movement.",
+  ],
+  [
+    "logic",
+    "Unlock movement",
+    'this.unlock("movement");',
+    "Release this script’s lock.",
+  ],
+  [
+    "data",
+    "Local variable",
+    "let speed = 220;",
+    "Lasts for this function call.",
+  ],
+  [
+    "data",
+    "Increase the score",
+    "this.game.vars.score = (this.game.vars.score || 0) + 1;",
+    "Keep points across scenes.",
+  ],
+  [
+    "data",
+    "Log a message",
+    'this.game.log("Hello", this);',
+    "Print to the debugger console.",
+  ],
+  [
+    "data",
+    "Log landing",
+    'this.game.log("Landed on " + hit.entity.name, this);',
+    "Use inside a landing or contact event with parameter hit.",
+  ],
+  [
+    "media",
+    "Switch scene",
+    'this.game.switchScene("dusk");',
+    "Go to a room by its registered name.",
+  ],
+  [
+    "media",
+    "Keep actor across rooms",
+    'this.entity.setPersistent("pilot");',
+    "Use a unique session key.",
+  ],
+  [
+    "media",
+    "Spawn a collectible",
+    'this.game.instantiate("shard", { gem: { x: 200, y: 300 } });',
+    "Create a prefab with a placement override.",
+  ],
+  [
+    "media",
+    "Change animation",
+    'this.entity.getComponent("pose").setState("run");',
+    "Choose a pose on the demo player.",
+  ],
+  [
+    "media",
+    "Pause a moving platform",
+    'this.scene.get("ferry").pause();',
+    "Find a path follower in the current room.",
+  ],
+  [
+    "media",
+    "Play a sound",
+    'if (this.entity.getComponent("AudioPlayer")) {\n  this.entity.getComponent("AudioPlayer").play();\n}',
+    "Requires an AudioPlayer child.",
+  ],
+  [
+    "media",
+    "Remove this actor",
+    "this.entity.destroy();",
+    "Destroy the actor and its children.",
+  ],
+  [
+    "logic",
+    "Repeat with a counter",
+    "for (let i = 0; i < 3; i++) {\n  this.game.log(String(i), this);\n}",
+    "Run an action a fixed number of times.",
+  ],
+  [
+    "logic",
+    "Pause game",
+    "this.game.pause();",
+    "Freeze the simulation. Use the debugger to resume.",
+  ],
+  [
+    "logic",
+    "Stop clock",
+    'this.entity.getComponent("clock").stop();',
+    "Cancel the timer.",
+  ],
+  [
+    "input",
+    "Rebind dash",
+    'this.game.inputs.main.bind("dash", [{ control: "KeyX" }]);',
+    "Replace the dash bindings with X.",
+  ],
+  [
+    "input",
+    "Restore bindings",
+    "this.game.inputs.main.reset();",
+    "Reset the main context to project defaults.",
+  ],
+  [
+    "motion",
+    "Check nearby objects",
+    "const hits = this.physics.overlapRect({ ...this.entity.world, w: 32, h: 32 }, { triggers: true });",
+    "Find overlapping bodies including triggers.",
+  ],
+  [
+    "motion",
+    "Check ahead",
+    "const hits = this.physics.sweepRect({ ...this.entity.world, w: 26, h: 36 }, { x: 40, y: 0 }, { exclude: [this.entity.id] });",
+    "Sweep 40 pixels to the right.",
+  ],
+  [
+    "motion",
+    "Set collision mask",
+    'this.entity.getComponent("Collider2D").mask = 1;',
+    "Only interact with layer 1.",
+  ],
+  [
+    "motion",
+    "Drop through a ledge",
+    'this.entity.ignore.add(this.scene.get("ledgeBox").id);',
+    "Ignore this platform until restored.",
+  ],
+  [
+    "motion",
+    "Restore ledge",
+    'this.entity.ignore.delete(this.scene.get("ledgeBox").id);',
+    "Restore platform contact after dropping.",
+  ],
+  [
+    "media",
+    "Find a player",
+    'const hero = this.game.findByTag("player")[0];',
+    "Look up a tagged actor.",
+  ],
+  [
+    "media",
+    "Add a child",
+    'this.entity.addChild(this.game.create("Node2D", "Marker"));',
+    "Attach a new spatial node.",
+  ],
+  [
+    "media",
+    "Move to another parent",
+    "this.entity.reparent(this.game.root);",
+    "Keep local coordinates under a new parent.",
+  ],
+  [
+    "media",
+    "Follow this actor",
+    'this.scene.get("camera").target = this.entity;',
+    "Point the active scene camera at this actor.",
+  ],
+  [
+    "media",
+    "Set a tile",
+    'if (this.scene.get("map")) {\n  this.scene.get("map").set(0, 0, 1);\n}',
+    "Requires a map and a tile type 1.",
+  ],
+  [
+    "media",
+    "Check image status",
+    'this.game.log(this.game.assets.status("pilot"), this);',
+    "Inspect a named resource without loading it.",
+  ],
+  [
+    "media",
+    "Play animation",
+    'this.entity.getComponent("pose").play("idle");',
+    "Begin a named clip.",
+  ],
+  [
+    "raw",
+    "Custom JavaScript",
+    "",
+    "Type a statement and keep the exact source.",
+  ],
+];

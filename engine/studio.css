@@ -331,3 +331,10 @@ textarea {
     font-size: 12px;
   }
 }
+
+.block-link { color: var(--mint); text-decoration: none; padding: 6px 10px; }
+.block-link:hover { text-decoration: underline; }
+@media(max-width:540px) {
+  header strong { font-size: 0; gap:0 }
+  .block-link { font-size: 12px; padding: 3px }
+}

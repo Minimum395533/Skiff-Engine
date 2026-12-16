@@ -1,6 +1,6 @@
 # Skiff Blocks · design proposal
 
-**Status** — Planned authoring interface. The current release runs JavaScript. This document describes how a future block editor would read and write that same JavaScript.
+**Status** — [Review build, setup, test results and remaining limitations](blocks/README.md). This document describes the full design target. The runtime continues to use ordinary JavaScript.
 
 **Design test** — A new author can add a rebindable dash without knowing a method name. A JavaScript author can open the resulting file, change the behavior, and return to blocks without cleaning up generated wrappers or recovering lost comments.
 
