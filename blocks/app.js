@@ -1,0 +1,1742 @@
+import {
+  Editor,
+  read,
+  walk,
+  patch,
+  rename,
+  binding,
+  insertIn,
+  indent,
+  decode,
+  slice,
+  literal,
+  newline,
+  register,
+} from "./model.js";
+import { hooks, params, groups, actions, docLinks } from "./catalog.js";
+const $ = (id) => document.getElementById(id),
+  code = $("code"),
+  main = document.querySelector("main"),
+  dialog = document.querySelector("dialog"),
+  content = $("content");
+const make = (p, tag, css = "", label = "") => {
+  const el = document.createElement(tag);
+  el.className = css;
+  el.textContent = label;
+  p.append(el);
+  return el;
+};
+const div = (p, c, label) => make(p, "div", c, label);
+const btn = (p, label, fn, css = "", hint = "") => {
+  let b = make(p, "button", css, label);
+  b.title = hint;
+  b.onclick = (e) => {
+    e.stopPropagation();
+    safe(fn);
+  };
+  return b;
+};
+const option = (p, key, label = key) => {
+  let o = make(p, "option", "", label);
+  o.value = key;
+  return o;
+};
+const status = (s, bad = false) => {
+  $("status").textContent = s;
+  $("status").className = bad ? "bad" : "";
+};
+async function safe(fn) {
+  try {
+    await fn();
+  } catch (e) {
+    if (dialog.open) $("error").textContent = e.message;
+    else status(e.message, true);
+  }
+}
+function modal(title) {
+  $("heading").textContent = title;
+  content.replaceChildren();
+  $("error").textContent = "";
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+$("cancel").onclick = () => dialog.close();
+function field(label, value = "", multi = false) {
+  const l = make(content, "label", "", label),
+    i = make(l, multi ? "textarea" : "input");
+  i.value = value;
+  if (multi) i.rows = Math.min(11, Math.max(3, value.split("\n").length + 1));
+  i.spellcheck = false;
+  return i;
+}
+function select(label, entries, value) {
+  const l = make(content, "label", "", label),
+    s = make(l, "select");
+  for (let [key, title] of entries) option(s, key, title);
+  if (value !== undefined) s.value = value;
+  return s;
+}
+function confirmBtn(label, fn, focus) {
+  const b = btn(div(content, "actions"), label, fn, "primary");
+  if (focus) {
+    focus.focus();
+    focus.select();
+    focus.onkeydown = (e) => {
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        b.click();
+      }
+    };
+  }
+  return b;
+}
+function link(group) {
+  let a = make(content, "a", "note", "See example ↗");
+  a.href = "../beginners.md#" + docLinks[group];
+  a.target = "_blank";
+}
+let files = new Map(),
+  file,
+  ed,
+  selected,
+  focusNode,
+  activeMethod,
+  opaque,
+  view = "split",
+  rev,
+  offsets = [],
+  recent = [],
+  manifest = {};
+const text = (n) => slice(ed.doc.source, n);
+const current = () => ed.doc?.classes.find((c) => c.id.name === selected);
+function addFile(name, s, handle = null) {
+  files.set(name, {
+    ed: new Editor(s),
+    saved: s,
+    handle,
+    selected: name === "scripts.js" ? "Dash" : "",
+  });
+}
+function choose(name) {
+  if (file) file.selected = selected;
+  file = files.get(name);
+  ed = file.ed;
+  selected = file.selected;
+  focusNode = null;
+  activeMethod = null;
+  $("file").replaceChildren();
+  for (let [k, v] of files)
+    option($("file"), k, k + (v.saved !== v.ed.source ? " •" : ""));
+  $("file").value = name;
+  $("filename").textContent = name;
+  sync();
+  $("scroll").scrollTop = 0;
+}
+$("file").onchange = (e) => choose(e.target.value);
+function sync(typing = false) {
+  if (!typing) {
+    code.value = ed.source;
+    code.scrollLeft = 0;
+  }
+  let d = ed.doc;
+  if (!d) {
+    $("board").textContent =
+      "Unable to parse this module. Use Code to repair it.";
+    $("classes").replaceChildren();
+    switchView("code");
+  }
+  if (!ed.error) {
+    if (!current() && selected !== "@module")
+      selected = d.classes[0]?.id.name || "@module";
+    if (
+      !activeMethod ||
+      !current()?.body.body.some((n) => n.key?.name === activeMethod)
+    )
+      activeMethod =
+        current()?.body.body.find((n) => n.key?.name === "onFixedUpdate")?.key
+          .name ||
+        current()?.body.body.find((n) => n.type === "MethodDefinition")?.key
+          .name;
+    rev = ed.revision;
+    draw();
+  }
+  $("board").inert = !!ed.error;
+  $("board").style.opacity = ed.error ? ".45" : "1";
+  for (let id of ["tools", "classes", "new", "event", "attach", "setting"])
+    $(id).inert = !!ed.error;
+  $("undo").disabled = !ed.undoStack.length;
+  $("redo").disabled = !ed.redoStack.length;
+  $("save").disabled = !!ed.error;
+  $("dirty").textContent =
+    [...files.values()].filter((f) => f.saved !== f.ed.source).length +
+    " unsaved";
+  for (let o of $("file").options) {
+    let f = files.get(o.value);
+    o.textContent = o.value + (f.saved === f.ed.source ? "" : " •");
+  }
+  if (ed.error) status("Blocks paused · " + ed.error.message, true);
+  else
+    status(
+      "●  In sync   ·   " +
+        opaque +
+        " JavaScript card" +
+        (opaque === 1 ? "" : "s") +
+        " in selection",
+    );
+  if (!typing) locate(current() || d?.ast);
+  else paint();
+}
+function setSource(s, sel = selected) {
+  ed.set(s, rev);
+  selected = sel;
+  dialog.close();
+  sync();
+}
+function replace(n, s, explicit = false) {
+  const dropsComment = ed.doc.comments.some(
+    (c) => c.start >= n.start && c.end <= n.end && !s.includes(text(c)),
+  );
+  if (!explicit && dropsComment) {
+    modal("Review comment removal");
+    make(
+      content,
+      "p",
+      "",
+      "This edit removes a comment. Check the before and after source first.",
+    );
+    make(content, "pre", "", "Before\n" + text(n) + "\n\nAfter\n" + s);
+    confirmBtn("Apply change", () => replace(n, s, true));
+    return;
+  }
+  setSource(patch(ed.source, [{ ...n, text: s }]));
+}
+function switchView(v) {
+  view = v;
+  main.dataset.view = v;
+  document
+    .querySelectorAll("[data-view] button[data-view],#views button")
+    .forEach((b) => b.classList.toggle("current", b.dataset.view === v));
+  if (v !== "blocks") locate(focusNode || current());
+}
+for (let b of $("views").children) b.onclick = () => switchView(b.dataset.view);
+function locate(n) {
+  focusNode = n;
+  if (n) {
+    code.scrollTop = Math.max(
+      0,
+      (n.loc.start.line -
+        (n.type === "ClassDeclaration"
+          ? 3
+          : Math.max(3, Math.floor(code.clientHeight / 44)))) *
+        22,
+    );
+    code.scrollLeft = 0;
+  }
+  paint();
+}
+$("find").onclick = () => locate(current() || ed.doc?.ast);
+function scroll() {
+  for (let k of ["ink", "numbers"]) $(k).scrollTop = code.scrollTop;
+  $("ink").scrollLeft = code.scrollLeft;
+}
+code.onscroll = scroll;
+function paint() {
+  const ink = $("ink"),
+    s = ed.source,
+    d = ed.doc;
+  ink.replaceChildren();
+  const lines = s.split(/\r\n?|\n/);
+  offsets = [0];
+  for (let m of s.matchAll(/\r\n?|\n/g)) offsets.push(m.index + m[0].length);
+  $("numbers").textContent = lines.map((_, i) => i + 1).join("\n") + "\n";
+  let at = 0;
+  if (!ed.error) {
+    const variable = focusNode && binding(d, focusNode);
+    const refs = new Set(
+      variable
+        ? [
+            ...variable.identifiers,
+            ...variable.references.map((r) => r.identifier),
+          ].map((n) => n.start)
+        : [],
+    );
+    for (let t of [...d.tokens, ...d.comments].sort(
+      (a, b) => a.start - b.start,
+    )) {
+      if (t.start > at) ink.append(s.slice(at, t.start));
+      let l = t.type.label,
+        css = !l
+          ? "comment"
+          : t.type.keyword
+            ? "kw"
+            : l === "string" || l === "template"
+              ? "val"
+              : l === "num"
+                ? "num"
+                : l === "name" && s[t.end] === "("
+                  ? "fn"
+                  : "";
+      if (
+        focusNode &&
+        focusNode.type !== "ClassDeclaration" &&
+        focusNode.type !== "Program" &&
+        t.start >= focusNode.start &&
+        t.end <= focusNode.end
+      )
+        css += " focus";
+      if (refs.has(t.start)) css += " ref";
+      make(ink, "span", css, text(t));
+      at = t.end;
+    }
+  }
+  ink.append(s.slice(at) + "\n");
+  scroll();
+  $("position").textContent = ed.error
+    ? "Draft"
+    : focusNode
+      ? "Line " + focusNode.loc.start.line
+      : "";
+}
+function cursor() {
+  if (ed.error) return;
+  let parts = code.value.slice(0, code.selectionStart).split("\n"),
+    pos = offsets[parts.length - 1] + parts.at(-1).length;
+  let c = ed.doc.classes.find((n) => n.start <= pos && pos <= n.end);
+  let target = c?.id.name || "@module";
+  if (target !== selected) {
+    selected = target;
+    draw();
+  }
+  let found;
+  walk(ed.doc.ast, (n) => {
+    if (n.start <= pos && n.end >= pos) found = n;
+    else return false;
+  });
+  focusNode = found;
+  paint();
+  let hits = [...$("board").querySelectorAll("[data-start]")].filter(
+    (el) => +el.dataset.start <= pos && +el.dataset.end >= pos,
+  );
+  let hit = hits.at(-1);
+  for (let u of $("board").querySelectorAll(".active"))
+    u.classList.remove("active");
+  if (hit) {
+    hit.classList.add("active");
+    hit.scrollIntoView({ block: "nearest" });
+  }
+}
+code.onclick = cursor;
+code.onkeyup = (e) => {
+  if (e.key.startsWith("Arrow")) cursor();
+};
+code.oninput = () => {
+  let a = ed.source,
+    b = code.value,
+    prev = a.replace(/\r\n?/g, "\n"),
+    i = 0,
+    j = 0;
+  while (i < prev.length && prev[i] === b[i]) i++;
+  while (
+    j < prev.length - i &&
+    j < b.length - i &&
+    prev[prev.length - j - 1] === b[b.length - j - 1]
+  )
+    j++;
+  // Textarea normalizes CRLF. Translate only the changed interval back to file offsets.
+  const offset = (k) => {
+    const left = prev.slice(0, k);
+    return (
+      offsets[left.split("\n").length - 1] + k - left.lastIndexOf("\n") - 1
+    );
+  };
+  ed.set(
+    a.slice(0, offset(i)) +
+      b.slice(i, b.length - j).replaceAll("\n", newline(a)) +
+      a.slice(offset(prev.length - j)),
+    ed.revision,
+    true,
+  );
+  focusNode = null;
+  sync(true);
+  cursor();
+};
+function history(back) {
+  ed.history(back);
+  sync();
+}
+$("undo").onclick = () => history(true);
+$("redo").onclick = () => history(false);
+document.addEventListener("keydown", (e) => {
+  if (dialog.open || !(e.ctrlKey || e.metaKey)) return;
+  let k = e.key.toLowerCase();
+  if (["z", "y", "s"].includes(k)) {
+    e.preventDefault();
+    if (k === "s") $("save").click();
+    else history(k === "z" && !e.shiftKey);
+  }
+});
+function tag(el, n) {
+  el.dataset.start = n.start;
+  el.dataset.end = n.end;
+  el.addEventListener("click", (e) => {
+    e.stopPropagation();
+    locate(n);
+    for (let u of $("board").querySelectorAll(".active"))
+      u.classList.remove("active");
+    el.classList.add("active");
+  });
+  return el;
+}
+function rawEdit(n, title = "Edit JavaScript") {
+  locate(n);
+  modal(title);
+  const input = field(
+    "Source · changes are checked before applying",
+    text(n),
+    true,
+  );
+  confirmBtn("Apply edit", () => replace(n, input.value, true));
+  input.focus();
+}
+function fallback(p, n) {
+  opaque++;
+  let b = btn(
+    p,
+    "JS  " + text(n).slice(0, 76) + (text(n).length > 76 ? "…" : ""),
+    () => rawEdit(n),
+    "chip raw",
+    text(n),
+  );
+  b.style.whiteSpace = "pre-wrap";
+}
+function label(p, s, c = "verb") {
+  return make(p, "span", c, s);
+}
+function changeValue(n, key) {
+  locate(n);
+  modal("Edit " + (key || "value"));
+  let choices =
+    typeof n.value === "boolean"
+      ? ["true", "false"]
+      : key === "action"
+        ? selected === "Move"
+          ? manifest.vectors
+          : manifest.buttons
+        : key === "directionAction"
+          ? manifest.vectors
+          : key === "destination"
+            ? manifest.scenes
+            : manifest.all?.includes(n.value)
+              ? manifest.all
+              : null;
+  const val = field(
+    typeof n.value === "number"
+      ? "Number" + (key?.endsWith("Speed") ? " · px/s" : "")
+      : "Value",
+    String(n.value),
+  );
+  if (choices && !choices.includes(n.value) && typeof n.value !== "boolean")
+    make(
+      content,
+      "p",
+      "",
+      "Unresolved in the project catalog. The current value is preserved.",
+    );
+  if (choices?.length && key && manifest.controls?.[n.value])
+    make(
+      content,
+      "p",
+      "",
+      "Current bindings · " + manifest.controls[n.value].join(" / "),
+    );
+  if (choices) {
+    let row = div(content, "actions");
+    for (let v of choices)
+      btn(row, v, () => {
+        val.value = v;
+      });
+  }
+  if (key && manifest.overrides?.[selected]?.[key] !== undefined)
+    make(
+      content,
+      "p",
+      "",
+      "Placement override: " +
+        manifest.overrides[selected][key] +
+        ". This edit changes only the shared setting.",
+    );
+  confirmBtn(
+    "Apply",
+    () => {
+      if (
+        key &&
+        Number(val.value) < 0 &&
+        text(current()).includes(key + ": num(")
+      )
+        throw Error("Use a nonnegative setting.");
+      replace(n, literal(ed.source, n, val.value));
+    },
+    val,
+  );
+}
+function changeName(n) {
+  locate(n);
+  modal("Local variable");
+  const v = field("Rename in this scope", n.name);
+  let variable = binding(ed.doc, n);
+  if (variable)
+    make(
+      content,
+      "p",
+      "",
+      variable.references.length +
+        " references · lines " +
+        [
+          ...new Set(
+            variable.references.map((r) => r.identifier.loc.start.line),
+          ),
+        ].join(", "),
+    );
+  confirmBtn("Rename uses", () => setSource(rename(ed.doc, n, v.value)), v);
+  btn(content, "Edit this expression only", () => rawEdit(n), "tiny");
+}
+function expr(p, n) {
+  if (!n) return;
+  let chip = (s, fn = () => rawEdit(n), css = "") =>
+    btn(p, s, fn, "chip " + css, text(n));
+  switch (n.type) {
+    case "Literal":
+      if (n.regex || n.bigint) return fallback(p, n);
+      return chip(String(n.value), () => changeValue(n), "value");
+    case "Identifier":
+      return chip(n.name, () => changeName(n));
+    case "ThisExpression":
+      return chip("this");
+    case "MemberExpression": {
+      if (
+        !n.computed &&
+        !n.optional &&
+        /^(this|[\w$]+)(\.[\w$]+)+$/.test(text(n))
+      ) {
+        let pretty = text(n)
+          .replace(/^this\.entity\./, "actor.")
+          .replace(/^this\./, "");
+        return chip(pretty, () => socket(n));
+      }
+      let q = div(p, "socket");
+      expr(q, n.object);
+      label(q, n.optional ? "?." : n.computed ? "[" : ".");
+      if (n.computed) {
+        expr(q, n.property);
+        label(q, "]");
+      } else chipAt(q, n.property);
+      return;
+    }
+    case "BinaryExpression":
+    case "LogicalExpression":
+    case "AssignmentExpression": {
+      let q = div(p, "socket");
+      expr(q, n.left);
+      btn(
+        q,
+        { "||": "or", "&&": "and", "=": "←" }[n.operator] || n.operator,
+        () => operator(n),
+        "op",
+        "Change operator or remove an operand",
+      );
+      expr(q, n.right);
+      return;
+    }
+    case "UnaryExpression":
+    case "UpdateExpression":
+      if (n.prefix)
+        btn(p, n.operator === "!" ? "not" : n.operator, () => rawEdit(n), "op");
+      expr(p, n.argument);
+      if (!n.prefix) btn(p, n.operator, () => rawEdit(n), "op");
+      return;
+    case "ConditionalExpression": {
+      let q = div(p, "socket");
+      label(q, "if");
+      expr(q, n.test);
+      label(q, "then");
+      expr(q, n.consequent);
+      label(q, "else");
+      expr(q, n.alternate);
+      return;
+    }
+    case "CallExpression": {
+      if (n.optional || n.callee.type === "Super") return fallback(p, n);
+      let q = div(p, "socket");
+      chipAt(q, n.callee);
+      label(q, "(");
+      n.arguments.forEach((a, i) => {
+        if (i) label(q, ",");
+        expr(q, a);
+      });
+      label(q, ")");
+      return;
+    }
+    case "ObjectExpression":
+    case "ObjectPattern": {
+      let q = div(p, "socket");
+      label(q, "{");
+      for (let a of n.properties) {
+        if (
+          a.type !== "Property" ||
+          a.method ||
+          a.computed ||
+          a.kind !== "init"
+        ) {
+          fallback(q, a);
+          continue;
+        }
+        if (!a.shorthand) label(q, text(a.key) + ":");
+        expr(q, a.value);
+      }
+      label(q, "}");
+      return;
+    }
+    case "ArrayExpression": {
+      let q = div(p, "socket");
+      label(q, "[");
+      n.elements.forEach((a, i) => {
+        if (i) label(q, ",");
+        expr(q, a);
+      });
+      label(q, "]");
+      return;
+    }
+    default:
+      fallback(p, n);
+  }
+}
+function chipAt(p, n) {
+  btn(p, text(n), () => rawEdit(n), "chip");
+}
+function operator(n) {
+  locate(n);
+  modal("Edit expression");
+  make(content, "pre", "", text(n));
+  let list = [
+    ["+", "-", "*", "/", "%"],
+    ["&&", "||"],
+    ["===", "!==", ">", "<", ">=", "<="],
+    ["=", "+=", "-=", "*=", "/="],
+  ].find((l) => l.includes(n.operator));
+  let row = div(content, "actions");
+  for (let op of list || []) {
+    btn(row, op, () => {
+      let token = ed.doc.tokens.find(
+        (t) =>
+          t.start >= n.left.end &&
+          t.end <= n.right.start &&
+          text(t) === n.operator,
+      );
+      if (!token) throw Error("Edit this operator in Code.");
+      let s = patch(ed.source, [{ ...token, text: op }]);
+      let check = read(s),
+        ok = false;
+      walk(check.ast, (a) => {
+        if (
+          a.start === n.start &&
+          a.operator === op &&
+          a.left?.end === n.left.end &&
+          a.end === n.end + op.length - n.operator.length
+        )
+          ok = true;
+      });
+      if (!ok)
+        throw Error("That changes grouping. Add explicit parentheses in Code.");
+      setSource(s);
+    });
+  }
+  for (let child of [n.left, n.right])
+    btn(
+      content,
+      "Keep only " + text(child),
+      () =>
+        replace(
+          n,
+          [
+            "BinaryExpression",
+            "LogicalExpression",
+            "AssignmentExpression",
+            "ConditionalExpression",
+            "SequenceExpression",
+            "ObjectExpression",
+          ].includes(child.type) &&
+            !ed.doc.tokens.some(
+              (t) =>
+                t.start >= n.end &&
+                t.start === n.end &&
+                [")", ",", ";"].includes(text(t)) &&
+                ["(", ",", "="].includes(
+                  ed.source.slice(0, n.start).trimEnd().at(-1),
+                ),
+            )
+            ? "(" + text(child) + ")"
+            : text(child),
+        ),
+      "choice logic",
+    );
+  btn(content, "Edit JavaScript", () => rawEdit(n), "tiny");
+}
+function socket(n) {
+  locate(n);
+  modal("Choose a value");
+  make(content, "pre", "", text(n));
+  let list = [
+    "this.entity.vx",
+    "this.entity.vy",
+    "this.entity.grounded",
+    "this.entity.world.x",
+    "this.entity.world.y",
+    "this.game.time",
+  ];
+  for (let id of manifest.children)
+    list.push("this.entity.getComponent(" + JSON.stringify(id) + ")");
+  for (let key of manifest.buttons)
+    for (let edge of ["pressed", "held", "released"])
+      list.push("this.input[" + JSON.stringify(key) + "]." + edge);
+  for (let key of manifest.vectors)
+    for (let axis of ["x", "y", "normalized", "magnitude"])
+      list.push("this.input[" + JSON.stringify(key) + "]." + axis);
+  for (let p of current()?.body.body.find((a) => a.key?.name === "properties")
+    ?.value?.properties || [])
+    if (p.key?.name) list.unshift("this." + p.key.name);
+  let m = field("Multiply this value by", "0.75");
+  let multiplier = btn(content, "Add multiplier", () => {
+    if (!m.value.trim() || !Number.isFinite(Number(m.value)))
+      throw Error("Enter a number");
+    replace(n, "(" + text(n) + " * " + Number(m.value) + ")");
+  });
+  btn(content, "Edit expression", () => rawEdit(n));
+  let items = div(content, "choices");
+  let target = false,
+    numeric = false;
+  walk(ed.doc.ast, (x) => {
+    if (
+      x.type === "CallExpression" &&
+      [
+        "this.entity.setVelocity",
+        "this.entity.addVelocity",
+        "this.entity.applyImpulse",
+        "this.entity.applyForce",
+      ].includes(text(x.callee)) &&
+      x.arguments.some((a) => a.start <= n.start && a.end >= n.end)
+    )
+      numeric = true;
+    if (
+      (x.type === "AssignmentExpression" && x.left === n) ||
+      (x.type === "UpdateExpression" && x.argument === n)
+    )
+      target = true;
+  });
+  if (target) {
+    multiplier.remove();
+    m.parentElement.remove();
+  }
+  if (numeric) {
+    const numbers = new Set(
+      current()
+        ?.body.body.find((n) => n.key?.name === "properties")
+        ?.value?.properties?.filter(
+          (a) =>
+            a.value?.callee?.name === "num" ||
+            a.value?.properties?.some(
+              (p) =>
+                p.key?.name === "type" &&
+                ["number", "integer"].includes(p.value.value),
+            ),
+        )
+        .map((a) => "this." + a.key.name),
+    );
+    list = list.filter(
+      (v) => numbers.has(v) || /\.(vx|vy|x|y|time|magnitude)$/.test(v),
+    );
+  }
+  for (let item of list)
+    if (!target || ["this.entity.vx", "this.entity.vy"].includes(item))
+      btn(items, item, () => replace(n, item), "choice input");
+}
+function statement(parent, n, body, hook) {
+  let v = n.type === "ExpressionStatement" ? n.expression : n,
+    call = v.type === "CallExpression" ? text(v.callee) : "",
+    isVelocity = call === "this.entity.setVelocity" && v.arguments.length === 2;
+  const category = isVelocity
+    ? "motion"
+    : n.type === "IfStatement" ||
+        n.type === "ReturnStatement" ||
+        n.type === "ForOfStatement"
+      ? "logic"
+      : text(n).includes("this.input")
+        ? "input"
+        : "data";
+  let unit = tag(div(parent, "unit " + category), n),
+    p = div(unit, "bits");
+  unit.addEventListener("click", () => (activeMethod = hook));
+  if (n.type === "VariableDeclaration") {
+    label(p, n.kind);
+    n.declarations.forEach((d, i) => {
+      if (i) label(p, ",");
+      expr(p, d.id);
+      if (d.init) {
+        label(p, "=");
+        expr(p, d.init);
+      }
+    });
+  } else if (n.type === "IfStatement") {
+    label(p, "If");
+    expr(p, n.test);
+    label(p, "then");
+  } else if (n.type === "ForOfStatement") {
+    label(p, "For each");
+    expr(p, n.left.declarations?.[0]?.id || n.left);
+    label(p, "of");
+    expr(p, n.right);
+  } else if (n.type === "ReturnStatement") {
+    label(p, "Return");
+    expr(p, n.argument);
+  } else if (isVelocity) {
+    label(p, "Set velocity");
+    for (let i of [0, 1]) {
+      label(p, i ? "Y" : "X");
+      expr(p, v.arguments[i]);
+    }
+  } else if (v.type === "AssignmentExpression") {
+    label(p, v.operator === "=" ? "Set" : "Change");
+    expr(p, v.left);
+    btn(p, v.operator === "=" ? "to" : v.operator, () => operator(v), "op");
+    expr(p, v.right);
+  } else if (n.type === "ExpressionStatement") expr(p, v);
+  else fallback(p, n);
+  btn(
+    p,
+    "•••",
+    () => commands(n, body, hook),
+    "tiny more",
+    "Edit, reorder or delete",
+  );
+  if (n.type === "IfStatement" || n.type === "ForOfStatement") {
+    for (let child of [n.consequent || n.body, n.alternate].filter(Boolean)) {
+      if (child === n.alternate) label(div(unit, "bits"), "Otherwise");
+      let stack = div(unit, "stack");
+      if (child.type === "BlockStatement") statements(stack, child, hook);
+      else statement(stack, child, null, hook);
+    }
+  }
+}
+function statements(p, body, hook) {
+  for (let n of body.body) statement(p, n, body, hook);
+  btn(
+    p,
+    "＋ Add block",
+    () => {
+      activeMethod = hook;
+      palette("", body);
+    },
+    "add",
+  );
+}
+function commands(n, body, hook) {
+  locate(n);
+  modal("Statement");
+  make(content, "pre", "", text(n));
+  btn(content, "Edit JavaScript", () => rawEdit(n), "choice raw");
+  if (!body) {
+    btn(
+      content,
+      "Remove action (keep branch)",
+      () => replace(n, "{}"),
+      "choice data",
+    );
+    return;
+  }
+  let i = body.body.indexOf(n);
+  for (let [direction, other] of [
+    ["up", body.body[i - 1]],
+    ["down", body.body[i + 1]],
+  ])
+    if (other)
+      btn(
+        content,
+        "Move " + direction,
+        () => {
+          if (
+            [n, other].some((a) => a.type !== "ExpressionStatement") ||
+            ed.doc.comments.some(
+              (c) =>
+                c.start >= Math.min(n.start, other.start) &&
+                c.end <= Math.max(n.end, other.end),
+            )
+          )
+            throw Error(
+              "Move declarations, control flow or comments in Code to check their scope.",
+            );
+          let next = patch(ed.source, [
+            { ...n, text: text(other) },
+            { ...other, text: text(n) },
+          ]);
+          let parsed = read(next),
+            same = false;
+          walk(parsed.ast, (b) => {
+            if (
+              b.type === body.type &&
+              b.start === body.start &&
+              b.end === body.end &&
+              b.body.length === body.body.length
+            )
+              same = true;
+          });
+          if (!same)
+            throw Error("Moving this would change statement boundaries.");
+          setSource(next);
+        },
+        "choice logic",
+      );
+  btn(content, "Insert before", () => palette("", body, n), "choice input");
+  btn(content, "Delete this statement", () => replace(n, ""), "choice data");
+}
+function group(tone, title, n, sub = "") {
+  let box = tag(div($("board"), "group " + tone), n),
+    head = div(box, "row");
+  label(head, tone === "event" ? "◇" : "≡", "icon");
+  label(head, title, "caption");
+  make(head, "small", "", sub);
+  return box;
+}
+function draw() {
+  manifest = projectInfo();
+  let d = ed.doc,
+    nav = $("classes"),
+    board = $("board");
+  opaque = 0;
+  nav.replaceChildren();
+  board.replaceChildren();
+  for (let [k, name] of [
+    ...d.classes.map((c) => [c.id.name, c.id.name]),
+    ["@module", "Module code"],
+  ]) {
+    let b = btn(
+      nav,
+      name,
+      () => {
+        selected = k;
+        activeMethod = null;
+        if (view === "code" && k !== "@module") switchView("split");
+        sync();
+        $("scroll").scrollTop = 0;
+      },
+      k === selected ? "selected" : "",
+    );
+    b.prepend(
+      make(
+        document.createDocumentFragment(),
+        "i",
+        "",
+        k === "@module" ? "{}" : "ƒ",
+      ),
+    );
+  }
+  let c = current();
+  $("setting").disabled = !c;
+  $("title").textContent = c?.id.name || "Module code";
+  $("event").disabled = !c;
+  if (!c) {
+    for (let n of d.other) {
+      let box = group(
+        "raw",
+        n.type === "ImportDeclaration" ? "Import" : "JavaScript",
+        n,
+        "Line " + n.loc.start.line,
+      );
+      fallback(div(box, "settings"), n);
+    }
+    if (!d.other.length)
+      make(
+        board,
+        "p",
+        "note",
+        "Add a behavior with the + beside Behaviors, or type in Code.",
+      );
+  } else {
+    for (let n of c.body.body) {
+      let k = n.key?.name;
+      if (
+        n.type === "PropertyDefinition" &&
+        n.static &&
+        k === "properties" &&
+        n.value?.type === "ObjectExpression"
+      ) {
+        let box = group("data", "Settings", n, "Shared defaults"),
+          list = div(box, "settings");
+        for (let a of n.value.properties) {
+          let row = div(list, "bits"),
+            key = a.key?.name;
+          if (!key || a.computed || a.method || a.kind !== "init") {
+            fallback(row, a);
+            continue;
+          }
+          let v = a.value,
+            def =
+              v.type === "CallExpression" &&
+              ["num", "str"].includes(v.callee.name)
+                ? v.arguments[0]
+                : v.properties?.find((p) => p.key?.name === "default")?.value;
+          if (!def || def.type !== "Literal") {
+            label(row, key);
+            expr(row, v);
+            continue;
+          }
+          btn(row, key, () => rawEdit(a), "tiny");
+          if (
+            /^(action|directionAction|destination)$/.test(key) &&
+            !manifest.all.includes(def.value)
+          )
+            label(row, "⚠ unknown", "warn");
+          if (manifest.overrides[selected]?.[key] !== undefined)
+            label(row, "override " + manifest.overrides[selected][key], "warn");
+          if (key.endsWith("Speed")) make(row, "small", "", "px/s");
+          btn(
+            row,
+            String(def.value),
+            () => changeValue(def, key),
+            "chip value",
+            "Edit " + key,
+          );
+        }
+      } else if (
+        n.type === "MethodDefinition" &&
+        !n.computed &&
+        !n.static &&
+        !n.value.generator &&
+        !n.value.async &&
+        n.kind === "method"
+      ) {
+        let box = group(
+          "event",
+          hooks[k] || k || text(n.key),
+          n,
+          text(n.key) + "(" + n.value.params.map(text).join(", ") + ")",
+        );
+        box.addEventListener("click", () => (activeMethod = k));
+        btn(box.firstChild, "⋯", () => rawEdit(n), "tiny", "Edit method");
+        statements(div(box, "stack"), n.value.body, k);
+      } else fallback(div(board, "unit raw"), n);
+    }
+    if (!c.body.body.length)
+      make(
+        board,
+        "p",
+        "note",
+        "Choose an event to tell this behavior when to run.",
+      );
+  }
+  $("summary").textContent = c
+    ? c.body.body.filter((n) => n.type === "MethodDefinition").length +
+      " methods"
+    : d.other.length + " items";
+}
+function eventPicker(after) {
+  let c = current();
+  if (!c) throw Error("Choose a behavior first.");
+  modal("Add an event to " + selected);
+  const list = div(content, "choices");
+  for (let [k, title] of Object.entries(hooks))
+    if (!c.body.body.some((n) => n.key?.name === k)) {
+      btn(
+        list,
+        title + "  ·  " + k,
+        () => {
+          activeMethod = k;
+          setSource(insertIn(ed.doc, c.body, k + "(" + params(k) + ") {\n}"));
+          let n = current().body.body.find((n) => n.key.name === k);
+          locate(n);
+          $("scroll").scrollTop = $("scroll").scrollHeight;
+          if (after) after(n.value.body);
+        },
+        "choice event",
+      );
+    }
+  link("event");
+}
+$("event").onclick = () => safe(() => eventPicker());
+function setting() {
+  const c = current();
+  if (!c) return;
+  modal("New shared setting");
+  let key = field("Setting name", "strength"),
+    kind = select("Type", [
+      ["number", "Number"],
+      ["integer", "Integer"],
+      ["boolean", "Boolean"],
+      ["string", "Text"],
+      ["vector2", "Direction or position"],
+    ]),
+    val = field("Default", "100");
+  kind.onchange = () => {
+    val.value =
+      { boolean: "true", string: "move", vector2: '{"x":0,"y":0}' }[
+        kind.value
+      ] || "100";
+  };
+  confirmBtn(
+    "Add setting",
+    () => {
+      if (
+        !/^[A-Za-z_$][\w$]*$/.test(key.value) ||
+        [
+          "constructor",
+          "__proto__",
+          "game",
+          "entity",
+          "name",
+          "id",
+          "type",
+          "enabled",
+          "vars",
+          "priority",
+          "key",
+        ].includes(key.value)
+      )
+        throw Error("Choose an unused JavaScript setting name.");
+      let v = kind.value === "string" ? val.value : JSON.parse(val.value);
+      if (
+        kind.value === "integer"
+          ? !Number.isInteger(v)
+          : kind.value === "vector2"
+            ? !Number.isFinite(v?.x) || !Number.isFinite(v?.y)
+            : typeof v !== kind.value
+      )
+        throw Error("Default does not match type.");
+      const entry =
+        key.value +
+        ': { type: "' +
+        kind.value +
+        '", default: ' +
+        JSON.stringify(v) +
+        " }";
+      const prop = c.body.body.find(
+        (n) => n.static && n.key.name === "properties",
+      );
+      if (!prop)
+        return setSource(
+          insertIn(ed.doc, c.body, "static properties = { " + entry + " };"),
+        );
+      if (
+        prop.value?.type !== "ObjectExpression" ||
+        prop.value.properties.some((a) => a.key?.name === key.value)
+      )
+        throw Error("Existing setting or custom declaration. Check Code.");
+      let pos = prop.value.start + 1;
+      setSource(
+        patch(ed.source, [
+          {
+            start: pos,
+            end: pos,
+            text:
+              newline(ed.source) + indent(ed.source, prop) + "  " + entry + ",",
+          },
+        ]),
+      );
+    },
+    key,
+  );
+}
+$("setting").onclick = () => safe(setting);
+function newClass() {
+  modal("New behavior");
+  const name = field("Class name", "LandingNote");
+  make(
+    content,
+    "p",
+    "",
+    "This adds an exported class to the current module. Attach it separately when you are ready.",
+  );
+  confirmBtn(
+    "Create behavior",
+    () => {
+      if (!/^[A-Za-z_$][\w$]*$/.test(name.value))
+        throw Error("Use a JavaScript name without spaces.");
+      const d = ed.doc,
+        s = d.source,
+        nl = newline(s);
+      const base = d.ast.body
+        .flatMap((n) =>
+          n.type === "ImportDeclaration" &&
+          /engine\/(game|node)\.js$/.test(n.source.value)
+            ? n.specifiers
+            : [],
+        )
+        .find((n) => n.imported?.name === "ScriptNode")?.local.name;
+      if (!base && s.trim())
+        throw Error(
+          "Import ScriptNode from your engine/game.js first, or use a new module.",
+        );
+      let prefix = base
+        ? s
+        : 'import { ScriptNode } from "../engine/game.js";' + nl;
+      setSource(
+        prefix +
+          nl +
+          "export class " +
+          name.value +
+          " extends " +
+          (base || "ScriptNode") +
+          " {" +
+          nl +
+          "}" +
+          nl,
+        name.value,
+      );
+      eventPicker();
+    },
+    name,
+  );
+}
+$("new").onclick = () => safe(newClass);
+function palette(groupKey = "", body, anchor) {
+  if (!current()) throw Error("Select a behavior first.");
+  if (groupKey === "event") return eventPicker();
+  let methods = current().body.body.filter(
+    (n) => n.type === "MethodDefinition" && n.value.body,
+  );
+  if (!methods.length) return eventPicker((b) => palette(groupKey, b));
+  modal("Add a block · " + selected);
+  let method =
+    methods.find((n) => n.value.body === body) ||
+    methods.find((n) => n.key.name === activeMethod) ||
+    methods[0];
+  let where = select(
+    "Inside",
+    methods.map((n, i) => [i, hooks[n.key.name] || text(n.key)]),
+    methods.indexOf(method),
+  );
+  if (body) where.disabled = true;
+  function apply(s) {
+    const b = body || methods[where.value].value.body;
+    if (!s.trim()) throw Error("Provide a statement.");
+    if (
+      ed.doc.comments.some(
+        (c) =>
+          c.start >= b.start &&
+          c.end <= b.end &&
+          c.loc.end.line === b.loc.end.line &&
+          c.type === "Line",
+      )
+    )
+      throw Error("Insert on a new line in Code to preserve this comment.");
+    let before = ed.doc.source;
+    let next = anchor
+      ? patch(before, [
+          {
+            start: anchor.start,
+            end: anchor.start,
+            text:
+              s.split("\n").join(newline(before) + indent(before, anchor)) +
+              newline(before) +
+              indent(before, anchor),
+          },
+        ])
+      : insertIn(ed.doc, b, s);
+    activeMethod = methods[where.value].key.name;
+    setSource(next);
+    let target = current().body.body.find((n) => n.key.name === activeMethod);
+    locate(target);
+    $("board")
+      .querySelector('[data-start="' + target.start + '"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }
+  const q = field("Find a block");
+  q.placeholder = "Try floor, boost, button down, wait…";
+  let list = div(content, "choices");
+  function show() {
+    list.replaceChildren();
+    let entries = [...actions];
+    if (!groupKey || groupKey === "data")
+      entries.unshift([
+        "data",
+        "New variable",
+        null,
+        "Remember a number, boolean or text in a scope.",
+      ]);
+    for (let name of manifest.buttons)
+      for (let key of ["pressed", "held", "released"])
+        entries.push([
+          "input",
+          name + " · " + key,
+          "if (this.input[" +
+            JSON.stringify(name) +
+            "]." +
+            key +
+            ') {\n  this.game.log("' +
+            key +
+            '", this);\n}',
+          "Button down or release · " + name,
+        ]);
+    entries = entries
+      .filter(
+        (a) =>
+          (!groupKey || a[0] === groupKey) &&
+          (
+            a.join(" ") +
+            (a[1] === "Set velocity" ? " push dash boost speed" : "")
+          )
+            .toLowerCase()
+            .includes(q.value.toLowerCase()),
+      )
+      .sort((a, b) => recent.indexOf(b[1]) - recent.indexOf(a[1]));
+    for (let [group, title, s, description] of entries) {
+      let b = btn(
+        list,
+        title,
+        () => {
+          modal(title);
+          make(content, "p", "", description);
+          const go = (value) => {
+            apply(value);
+            recent = recent
+              .filter((r) => r !== title)
+              .concat(title)
+              .slice(-8);
+          };
+          if (s === null) {
+            let scope = select("Keep it for", [
+              ["this", "This behavior"],
+              ["this.entity.vars", "This actor"],
+              ["this.scene.vars", "This scene"],
+              ["this.game.vars", "This session"],
+            ]);
+            let name = field("Name", "canDash"),
+              val = field("Initial value (JSON)", "true");
+            confirmBtn("Insert variable", () => {
+              if (
+                !/^[a-zA-Z_$][\w$]*$/.test(name.value) ||
+                ["__proto__", "constructor", "prototype"].includes(name.value)
+              )
+                throw Error("Invalid name.");
+              go(
+                scope.value +
+                  "." +
+                  name.value +
+                  " = " +
+                  JSON.stringify(JSON.parse(val.value)) +
+                  ";",
+              );
+            });
+          } else {
+            let input = field("JavaScript preview · editable", s, true);
+            if (title === "Check image status" && manifest.assets.length) {
+              let res = select(
+                "Image ID",
+                [...new Set(manifest.assets)].map((k) => [k, k]),
+              );
+              res.onchange = () =>
+                (input.value =
+                  "this.game.log(this.game.assets.status(" +
+                  JSON.stringify(res.value) +
+                  "), this);");
+              res.onchange();
+            }
+            if (title === "Switch scene" && manifest.scenes.length) {
+              let dest = select(
+                "Destination",
+                manifest.scenes.map((k) => [k, k]),
+                manifest.scenes.includes("dusk") ? "dusk" : manifest.scenes[0],
+              );
+              dest.onchange = () =>
+                (input.value =
+                  "this.game.switchScene(" + JSON.stringify(dest.value) + ");");
+              dest.onchange();
+            }
+            if (title === "Change animation" && manifest.clips.length) {
+              let clip = select(
+                "State",
+                manifest.clips.map((k) => [k, k]),
+                "run",
+              );
+              clip.onchange = () =>
+                (input.value =
+                  'this.entity.getComponent("pose").setState(' +
+                  JSON.stringify(clip.value) +
+                  ");");
+            }
+            if (title === "Set velocity" || title === "Change velocity") {
+              let x = field(
+                  "Horizontal · px/s",
+                  title === "Set velocity" ? "200" : "50",
+                ),
+                y = field(
+                  "Vertical · px/s",
+                  title === "Set velocity" ? "-100" : "0",
+                );
+              x.type = y.type = "number";
+              x.oninput = y.oninput = () =>
+                (input.value =
+                  "this.entity." +
+                  (title === "Set velocity" ? "setVelocity" : "addVelocity") +
+                  "(" +
+                  x.value +
+                  ", " +
+                  y.value +
+                  ");");
+              let options = div(content, "actions");
+              for (let key of current().body.body.find(
+                (a) => a.key?.name === "properties",
+              )?.value?.properties || []) {
+                if (key.value?.callee?.name === "num")
+                  for (let axis of ["X", "Y"])
+                    btn(options, axis + " = " + key.key.name, () => {
+                      let nodes = read(input.value).ast.body[0].expression
+                        .arguments;
+                      input.value = patch(input.value, [
+                        {
+                          ...nodes[axis === "X" ? 0 : 1],
+                          text: "this." + key.key.name,
+                        },
+                      ]);
+                    });
+              }
+            }
+            confirmBtn("Insert block", () => {
+              let parsed = read(
+                "class Draft { method(){\n" + input.value + "\n} }",
+              );
+              walk(parsed.ast, (n) => {
+                if (
+                  n.type === "CallExpression" &&
+                  [
+                    "this.entity.setVelocity",
+                    "this.entity.addVelocity",
+                  ].includes(slice(parsed.source, n.callee)) &&
+                  (n.arguments.length !== 2 ||
+                    n.arguments.some(
+                      (a) =>
+                        a.type === "Literal" && typeof a.value !== "number",
+                    ))
+                )
+                  throw Error(
+                    "Velocity requires two numbers or numeric expressions.",
+                  );
+              });
+              go(input.value);
+            });
+          }
+          link(group);
+        },
+        "choice " + group,
+      );
+      make(b, "small", "", description);
+    }
+    if (!entries.length)
+      make(
+        list,
+        "p",
+        "",
+        "No matches. Try another word or add custom JavaScript.",
+      );
+  }
+  q.oninput = show;
+  show();
+  q.focus();
+}
+for (let [key, title] of Object.entries(groups)) {
+  let b = btn($("tools"), title, () => palette(key), key);
+  b.prepend(document.createElement("i"));
+}
+function projectInfo() {
+  const base = {
+    buttons: [],
+    vectors: [],
+    scenes: [],
+    all: [],
+    overrides: Object.create(null),
+    controls: Object.create(null),
+    clips: [],
+    children: [],
+    assets: [],
+  };
+  const d = files.get("project.js")?.ed.doc;
+  if (!d) return base;
+  walk(d.ast, (n) => {
+    if (
+      n.type === "CallExpression" &&
+      n.callee.name === "node" &&
+      n.arguments[3]?.value === "hero" &&
+      typeof n.arguments[0]?.value === "string"
+    )
+      base.children.push(n.arguments[0].value);
+    if (
+      n.type === "Property" &&
+      n.key?.name === "asset" &&
+      typeof n.value?.value === "string"
+    )
+      base.assets.push(n.value.value);
+    if (n.type === "VariableDeclarator" && n.id.name === "actions")
+      for (let p of n.init?.properties || []) {
+        const key = p.key?.name || p.key?.value;
+        if (!key) continue;
+        if (p.value?.callee?.name === "button")
+          base.controls[key] = p.value.arguments
+            .map((a) => a.value)
+            .filter((v) => typeof v === "string");
+        if (p.value?.type === "ObjectExpression") {
+          const bindings = p.value.properties.find(
+            (b) => b.key?.name === "bindings",
+          )?.value?.elements;
+          if (bindings)
+            base.controls[key] = bindings.flatMap(
+              (b) =>
+                b?.properties
+                  ?.map((x) => x.value?.value)
+                  .filter((v) => typeof v === "string") || [],
+            );
+        }
+        if (
+          p.value.callee?.name === "button" ||
+          p.value.properties?.some(
+            (s) => s.key?.name === "type" && s.value.value === "button",
+          )
+        )
+          base.buttons.push(key);
+        if (
+          p.value.properties?.some(
+            (s) => s.key?.name === "type" && s.value.value === "vector2",
+          )
+        )
+          base.vectors.push(key);
+      }
+    if (n.type === "Property" && n.key.name === "states")
+      base.clips =
+        n.value.properties?.map((p) => p.key?.name).filter(Boolean) || [];
+    if (n.type === "Property" && n.key.name === "scenes")
+      base.scenes =
+        n.value.properties?.map((p) => p.key?.name).filter(Boolean) || [];
+    if (
+      n.type === "CallExpression" &&
+      n.callee.name === "actor" &&
+      n.arguments[1]?.value === "player"
+    )
+      for (let a of n.arguments[5]?.properties || [])
+        for (let p of a.value?.properties || [])
+          if (a.key && p.key && p.value.type === "Literal")
+            (base.overrides[a.key.name] ??= {})[p.key.name] = p.value.value;
+  });
+  base.all = [...base.buttons, ...base.vectors, ...base.scenes];
+  return base;
+}
+$("attach").onclick = () =>
+  safe(() => {
+    if (file !== files.get("scripts.js") || !current())
+      throw Error("Select an exported class in demo/scripts.js.");
+    let source = Object.fromEntries(
+      [...files].map(([k, v]) => [k, v.ed.source]),
+    );
+    const delta = register(source, selected);
+    if (Object.keys(delta).length !== 1)
+      throw Error("Export this class in Code before attaching.");
+    modal("Attach " + selected + " to player");
+    make(
+      content,
+      "p",
+      "",
+      "This changes the shared player in both demo rooms. Save both scripts.js and project.js after reviewing the change.",
+    );
+    make(
+      content,
+      "pre",
+      "",
+      'project.js\n+ behavior("hero", "' + selected + '"),',
+    );
+    confirmBtn("Apply to project draft", () => {
+      files.get("project.js").ed.set(delta["project.js"]);
+      dialog.close();
+      choose("project.js");
+      switchView("code");
+      let at = code.value.indexOf(
+        'behavior("hero", "' + files.get("scripts.js").selected + '")',
+      );
+      if (at >= 0) {
+        code.focus();
+        code.setSelectionRange(at, at + 20);
+        cursor();
+        code.scrollTop = (code.value.slice(0, at).split("\n").length - 4) * 22;
+      }
+    });
+  });
+
+async function ingest(items) {
+  let first;
+  for (let { f, handle } of items) {
+    let name = f.name,
+      source = decode(await f.arrayBuffer());
+    let old = files.get(name);
+    if (old && old.saved !== old.ed.source && old.ed.source !== source) {
+      let i = 1;
+      while (files.has(name + " (" + i + ")")) i++;
+      name += " (" + i + ")";
+    }
+    first ??= name;
+    addFile(name, source, handle);
+  }
+  manifest = projectInfo();
+  if (first) choose(first);
+}
+$("open").onclick = () =>
+  safe(async () => {
+    modal("Open JavaScript");
+    make(
+      content,
+      "p",
+      "",
+      "Open one or more modules as text. The editor never runs imported code. Choose scripts.js and project.js together for the demo registry.",
+    );
+    btn(
+      content,
+      "Open copies…",
+      () => {
+        dialog.close();
+        $("files").click();
+      },
+      "choice input",
+    );
+    if (window.showOpenFilePicker)
+      btn(
+        content,
+        "Open for local editing…",
+        async () => {
+          let handles = await window.showOpenFilePicker({
+            multiple: true,
+            types: [
+              {
+                description: "JavaScript",
+                accept: { "text/javascript": [".js", ".mjs"] },
+              },
+            ],
+          });
+          await ingest(
+            await Promise.all(
+              handles.map(async (handle) => ({
+                f: await handle.getFile(),
+                handle,
+              })),
+            ),
+          );
+          dialog.close();
+        },
+        "choice motion",
+      );
+    btn(
+      content,
+      "New empty module",
+      () => {
+        let i = 1;
+        while (files.has("behavior" + i + ".js")) i++;
+        let name = "behavior" + i + ".js";
+        addFile(name, "");
+        choose(name);
+        dialog.close();
+        newClass();
+      },
+      "choice event",
+    );
+  });
+$("files").onchange = () =>
+  safe(async () => {
+    await ingest([...$("files").files].map((f) => ({ f })));
+    $("files").value = "";
+  });
+function download(name, source) {
+  let a = document.createElement("a");
+  a.download = name;
+  a.href = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$("save").onclick = () =>
+  safe(async () => {
+    let f = file,
+      name = $("file").value,
+      s = f.ed.source,
+      revision = f.ed.revision;
+    if (f.ed.error) throw Error("Correct the draft before saving.");
+    if (f.handle) {
+      const disk = decode(await (await f.handle.getFile()).arrayBuffer());
+      if (f !== file || f.ed.revision !== revision)
+        throw Error("Selection changed. Save the current revision again.");
+      if (disk !== f.saved) {
+        modal("File changed on disk");
+        make(
+          content,
+          "p",
+          "",
+          "The external version and your current draft differ. The original file has not been changed.",
+        );
+        make(content, "pre", "", "On disk\n" + disk);
+        make(content, "pre", "", "Your draft\n" + s);
+        btn(
+          content,
+          "Download draft separately",
+          () => {
+            download(name + ".draft.js", s);
+            dialog.close();
+          },
+          "choice logic",
+        );
+        btn(
+          content,
+          "Load disk version · keep draft in Undo",
+          () => {
+            f.ed.set(disk, f.ed.revision, true);
+            f.saved = disk;
+            dialog.close();
+            sync();
+          },
+          "choice input",
+        );
+        return;
+      }
+      const writer = await f.handle.createWritable();
+      if (
+        decode(await (await f.handle.getFile()).arrayBuffer()) !== disk ||
+        f.ed.revision !== revision
+      ) {
+        await writer.abort();
+        throw Error("File changed while saving. Review before retrying.");
+      }
+      await writer.write(s);
+      await writer.close();
+    } else download(name.replace(/ \(\d+\)$/, ""), s);
+    f.saved = s;
+    sync(true);
+    status(f.handle ? "Saved " + name : "Download requested · " + name);
+  });
+window.addEventListener("beforeunload", (e) => {
+  if ([...files.values()].some((f) => f.ed.source !== f.saved)) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+});
+$("help").onclick = () => {
+  modal("Working in Skiff Blocks");
+  for (let line of [
+    "Pick a behavior, then click a value to edit it. Use + Add block inside an event to search for actions. Click ••• to move or remove a statement.",
+    "Click source text to find its block. Click a card to locate its source. JS cards keep unsupported syntax verbatim. Syntax errors pause block editing until fixed.",
+    "Ctrl / ⌘ Z undoes in the current module. Shift Z redoes with the same modifier. Ctrl / ⌘ S saves it. Use Tab and Enter to select controls.",
+    "The demo opens as local drafts. Save JS downloads the current file. Replace your own demo copy and reload the game to test it. Open for local editing can write to a file you select on supported browsers.",
+    "The toolbox uses Glass Harbor names. Verify unknown actions, resources and components for other projects. No imported module executes here.",
+  ])
+    make(content, "p", "", line);
+  link("raw");
+};
+safe(async () => {
+  for (let name of ["scripts.js", "project.js"]) {
+    let response = await fetch("../demo/" + name);
+    if (!response.ok)
+      throw Error("Start a local HTTP server in the Skiff root.");
+    addFile(name, decode(await response.arrayBuffer()));
+  }
+  manifest = projectInfo();
+  choose("scripts.js");
+  if (innerWidth < 780) switchView("blocks");
+});

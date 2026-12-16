@@ -6,7 +6,7 @@ Skiff runs 2D games with a fixed simulation clock and a Canvas 2D viewport. **Gl
 
 **New to game development?** [Build your first game](beginners.md) or [look up a function by example](beginners.md#function-cookbook).
 
-[Skiff Blocks](blocks.md) describes the proposed two-way JavaScript and block editor.
+**[Skiff Blocks](blocks/README.md)** is available for review on this branch. After starting the server, [open the editor](http://127.0.0.1:8000/blocks/) to edit a behavior as blocks or JavaScript. [Design and acceptance plan](blocks.md).
 
 ## Run locally
 
