@@ -4,6 +4,10 @@ Skiff runs 2D games with a fixed simulation clock and a Canvas 2D viewport. **Gl
 
 ![Glass Harbor running in the inspector](tests/studio.png)
 
+**New to game development?** [Build your first game](beginners.md) or [look up a function by example](beginners.md#function-cookbook).
+
+[Skiff Blocks](blocks.md) describes the proposed two-way JavaScript and block editor.
+
 ## Run locally
 
 Use a recent desktop Chromium browser and a keyboard. Unzip the kit, open a terminal in the folder containing this README, then run the following command with Python 3.

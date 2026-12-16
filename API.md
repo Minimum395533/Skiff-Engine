@@ -2,6 +2,8 @@
 
 The code targets the supplied 0.2.0 reference. Import Game, Node, ScriptNode and Input from engine/game.js. Use mount or render from engine/view.js. The module files are the supported authoring surface. Project content is independent of the bundled preview. This is the first release. Schema 1 is supported. Future incompatible changes require an explicit version bump and conversion notes. Unknown schema versions throw.
 
+For a guided start, [build your first game](beginners.md). For short, runnable examples, open the [function cookbook](beginners.md#function-cookbook).
+
 ## Make a game
 
 Copy blank/ to a sibling folder and edit main.js. Its blank() function shows the minimum project. For a playable example open second/main.js. Each new Game owns its own assets, input snapshots, event queue, clock and session vars. Supply fresh project registries or treat shared definitions as immutable. Runtime state is separate.
