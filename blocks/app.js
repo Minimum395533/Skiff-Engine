@@ -13,7 +13,7 @@ import {
   newline,
   register,
 } from "./model.js";
-import { hooks, params, groups, actions, docLinks } from "./catalog.js";
+import { hooks, params, actions, docLinks } from "./catalog.js";
 const $ = (id) => document.getElementById(id),
   code = $("code"),
   main = document.querySelector("main"),
@@ -162,7 +162,15 @@ function sync(typing = false) {
   }
   $("board").inert = !!ed.error;
   $("board").style.opacity = ed.error ? ".45" : "1";
-  for (let id of ["tools", "classes", "new", "event", "attach", "setting"])
+  for (let id of [
+    "tray",
+    "tools",
+    "classes",
+    "new",
+    "event",
+    "attach",
+    "setting",
+  ])
     $(id).inert = !!ed.error;
   $("undo").disabled = !ed.undoStack.length;
   $("redo").disabled = !ed.redoStack.length;
@@ -513,6 +521,48 @@ function expr(p, n) {
     case "ThisExpression":
       return chip("this");
     case "MemberExpression": {
+      // Keep the computed setting as a reference. Never inline its default action.
+      const prop = n.property?.name,
+        base = n.object;
+      if (
+        !n.optional &&
+        !n.computed &&
+        base?.computed &&
+        !base.optional &&
+        text(base.object) === "this.input" &&
+        [
+          "pressed",
+          "held",
+          "released",
+          "normalized",
+          "magnitude",
+          "x",
+          "y",
+        ].includes(prop)
+      ) {
+        const q = div(
+          p,
+          "socket sensing" +
+            (["pressed", "held", "released"].includes(prop)
+              ? " predicate"
+              : ""),
+        );
+        label(q, "input");
+        expr(q, base.property);
+        btn(
+          q,
+          {
+            pressed: "just pressed?",
+            held: "held?",
+            released: "released?",
+            normalized: "unit direction",
+          }[prop] || prop,
+          () => rawEdit(n),
+          "tiny",
+          text(n),
+        );
+        return;
+      }
       if (
         !n.computed &&
         !n.optional &&
@@ -535,7 +585,13 @@ function expr(p, n) {
     case "BinaryExpression":
     case "LogicalExpression":
     case "AssignmentExpression": {
-      let q = div(p, "socket");
+      let q = div(
+        p,
+        "socket operator" +
+          (["===", "!==", "==", "!=", ">", "<", ">=", "<="].includes(n.operator)
+            ? " predicate"
+            : ""),
+      );
       expr(q, n.left);
       btn(
         q,
@@ -549,8 +605,13 @@ function expr(p, n) {
     }
     case "UnaryExpression":
     case "UpdateExpression":
-      if (n.prefix)
-        btn(p, n.operator === "!" ? "not" : n.operator, () => rawEdit(n), "op");
+      if (n.operator === "!") {
+        let q = div(p, "socket operator predicate");
+        btn(q, "not", () => rawEdit(n), "op");
+        expr(q, n.argument);
+        return;
+      }
+      if (n.prefix) btn(p, n.operator, () => rawEdit(n), "op");
       expr(p, n.argument);
       if (!n.prefix) btn(p, n.operator, () => rawEdit(n), "op");
       return;
@@ -763,20 +824,35 @@ function statement(parent, n, body, hook) {
   let v = n.type === "ExpressionStatement" ? n.expression : n,
     call = v.type === "CallExpression" ? text(v.callee) : "",
     isVelocity = call === "this.entity.setVelocity" && v.arguments.length === 2;
-  const category = isVelocity
-    ? "motion"
-    : n.type === "IfStatement" ||
-        n.type === "ReturnStatement" ||
-        n.type === "ForOfStatement"
-      ? "logic"
-      : text(n).includes("this.input")
-        ? "input"
-        : "data";
+  const category =
+    isVelocity ||
+    /^this\.entity\.(addVelocity|setPosition|applyImpulse|applyForce)$/.test(
+      call,
+    )
+      ? "motion"
+      : n.type === "IfStatement" ||
+          n.type === "ReturnStatement" ||
+          n.type === "ForOfStatement"
+        ? "logic"
+        : text(n).includes("this.input")
+          ? "input"
+          : "data";
   let unit = tag(div(parent, "unit " + category), n),
     p = div(unit, "bits");
   unit.addEventListener("click", () => (activeMethod = hook));
+  if (body) snapTarget(unit, body, n, hook);
+  if (n.type === "IfStatement" || n.type === "ForOfStatement")
+    unit.classList.add("wrap");
+  if (n.type === "ReturnStatement") unit.classList.add("cap");
   if (n.type === "VariableDeclaration") {
-    label(p, n.kind);
+    label(
+      p,
+      n.kind === "let"
+        ? "set local"
+        : n.kind === "const"
+          ? "define local"
+          : "var",
+    ).title = n.kind;
     n.declarations.forEach((d, i) => {
       if (i) label(p, ",");
       expr(p, d.id);
@@ -786,7 +862,7 @@ function statement(parent, n, body, hook) {
       }
     });
   } else if (n.type === "IfStatement") {
-    label(p, "If");
+    label(p, "if");
     expr(p, n.test);
     label(p, "then");
   } else if (n.type === "ForOfStatement") {
@@ -795,16 +871,17 @@ function statement(parent, n, body, hook) {
     label(p, "of");
     expr(p, n.right);
   } else if (n.type === "ReturnStatement") {
-    label(p, "Return");
+    label(p, "return").title = "Leave this function now";
     expr(p, n.argument);
   } else if (isVelocity) {
-    label(p, "Set velocity");
+    label(p, "set velocity");
     for (let i of [0, 1]) {
-      label(p, i ? "Y" : "X");
+      label(p, i ? "y" : "x");
       expr(p, v.arguments[i]);
     }
+    label(p, "px/s", "units");
   } else if (v.type === "AssignmentExpression") {
-    label(p, v.operator === "=" ? "Set" : "Change");
+    label(p, v.operator === "=" ? "set" : "update");
     expr(p, v.left);
     btn(p, v.operator === "=" ? "to" : v.operator, () => operator(v), "op");
     expr(p, v.right);
@@ -827,6 +904,7 @@ function statement(parent, n, body, hook) {
   }
 }
 function statements(p, body, hook) {
+  snapTarget(p, body, null, hook);
   for (let n of body.body) statement(p, n, body, hook);
   btn(
     p,
@@ -900,13 +978,15 @@ function commands(n, body, hook) {
 function group(tone, title, n, sub = "") {
   let box = tag(div($("board"), "group " + tone), n),
     head = div(box, "row");
-  label(head, tone === "event" ? "◇" : "≡", "icon");
+  label(head, tone === "event" ? "⚡" : "≡", "icon");
   label(head, title, "caption");
   make(head, "small", "", sub);
   return box;
 }
 function draw() {
+  stops = [];
   manifest = projectInfo();
+  displayShelf();
   let d = ed.doc,
     nav = $("classes"),
     board = $("board");
@@ -1195,13 +1275,14 @@ function newClass() {
   );
 }
 $("new").onclick = () => safe(newClass);
-function palette(groupKey = "", body, anchor) {
+function palette(groupKey = "", body, anchor, preset) {
   if (!current()) throw Error("Select a behavior first.");
   if (groupKey === "event") return eventPicker();
   let methods = current().body.body.filter(
     (n) => n.type === "MethodDefinition" && n.value.body,
   );
-  if (!methods.length) return eventPicker((b) => palette(groupKey, b));
+  if (!methods.length)
+    return eventPicker((b) => palette(groupKey, b, undefined, preset));
   modal("Add a block · " + selected);
   let method =
     methods.find((n) => n.value.body === body) ||
@@ -1292,6 +1373,7 @@ function palette(groupKey = "", body, anchor) {
         title,
         () => {
           modal(title);
+          if (!body) content.append(where.parentElement);
           make(content, "p", "", description);
           const go = (value) => {
             apply(value);
@@ -1427,6 +1509,10 @@ function palette(groupKey = "", body, anchor) {
         "choice " + group,
       );
       make(b, "small", "", description);
+      if (preset === title) {
+        b.click();
+        return;
+      }
     }
     if (!entries.length)
       make(
@@ -1438,10 +1524,308 @@ function palette(groupKey = "", body, anchor) {
   }
   q.oninput = show;
   show();
-  q.focus();
+  if (!preset) q.focus();
 }
-for (let [key, title] of Object.entries(groups)) {
-  let b = btn($("tools"), title, () => palette(key), key);
+// Insertion points are AST statement boundaries, never screen coordinates
+// guessed from the displayed labels. A stale drag cannot edit another file.
+let stops = [],
+  category = "motion",
+  drag = null;
+const names = {
+  motion: "Motion",
+  media: "Looks & world",
+  event: "Events",
+  logic: "Control",
+  input: "Sensing",
+  data: "Variables",
+  raw: "JavaScript",
+};
+const samples = {
+  "Set velocity": "set velocity x [200] y [-100]",
+  "Change velocity": "change vx by [50] vy by [0]",
+  "Jump from the floor": "if grounded then jump",
+  Teleport: "go to x [100] y [100]",
+  "Apply impulse": "impulse x [100] y [0]",
+  "Apply force": "force x [0] y [-1200]",
+  "Look for ground": "look down [100] px",
+  "Check nearby objects": "check area [32] × [32]",
+  "Check ahead": "check [40] px ahead",
+  "Set collision mask": "set collision mask to [1]",
+  "Move with stick or keys": "set vx to move x × [220]",
+  "Log a message": "log [Hello]",
+  "Start timer": "start clock for [1] s",
+};
+function snapTarget(el, body, anchor, hook) {
+  stops.push({ el, body, anchor, hook });
+}
+function nearest(x, y) {
+  let area = $("scroll").getBoundingClientRect();
+  if (x < area.left || x > area.right || y < area.top || y > area.bottom)
+    return;
+  let min = 44,
+    result;
+  for (let stop of stops) {
+    const { el, anchor, body } = stop;
+    if (!anchor && body.body.at(-1)?.type === "ReturnStatement") continue;
+    let r = (
+      anchor ? el : el.querySelector(":scope > .add")
+    ).getBoundingClientRect();
+    if (r.top < area.top - 3 || r.top > area.bottom) continue;
+    let score = Math.abs(y - r.top) + Math.max(0, r.left - x) * 0.5;
+    if (score < min) {
+      result = { ...stop, r };
+      min = score;
+    }
+  }
+  return result;
+}
+function highlight(x, y) {
+  if (!drag) return;
+  let { ghost, line } = drag;
+  ghost.style.left = x + 12 + "px";
+  ghost.style.top = y + 8 + "px";
+  drag.stop = nearest(x, y);
+  line.hidden = !drag.stop;
+  if (drag.stop) {
+    let r = drag.stop.r;
+    Object.assign(line.style, {
+      left: r.left + "px",
+      top: r.top - 2 + "px",
+      width: Math.max(95, r.width) + "px",
+    });
+  }
+}
+function finishDrag(apply) {
+  if (!drag) return;
+  let { ghost, line, stop, item, revision, owner, el } = drag;
+  drag = null;
+  ghost.remove();
+  line.remove();
+  document.body.classList.remove("dragging");
+  if (
+    !apply ||
+    !stop ||
+    ed !== owner ||
+    revision !== ed.revision ||
+    ed.error ||
+    !stop.el.isConnected
+  )
+    return;
+  safe(() => {
+    const { body, anchor, hook } = stop;
+    activeMethod = hook;
+    let [key, title, source] = item;
+    if (
+      !source ||
+      key === "raw" ||
+      (title === "Log landing" && hook !== "onLand")
+    )
+      return palette(key, body, anchor, title);
+    if (
+      anchor &&
+      ed.doc.comments.some(
+        (c) =>
+          c.end <= anchor.start &&
+          c.start >=
+            (body.body[body.body.indexOf(anchor) - 1]?.end ?? body.start),
+      )
+    )
+      throw Error("Use Code to insert before a commented statement.");
+    let before = ed.source;
+    const next = anchor
+      ? patch(before, [
+          {
+            start: anchor.start,
+            end: anchor.start,
+            text:
+              source
+                .split("\n")
+                .join(newline(before) + indent(before, anchor)) +
+              newline(before) +
+              indent(before, anchor),
+          },
+        ])
+      : insertIn(ed.doc, body, source);
+    let parsed = read(next),
+      found = false;
+    const count = read("function check(){" + source + "}").ast.body[0].body.body
+      .length;
+    walk(parsed.ast, (n) => {
+      if (
+        n.type === "BlockStatement" &&
+        n.start === body.start &&
+        n.body.length === body.body.length + count
+      ) {
+        const at = anchor ? body.body.indexOf(anchor) : body.body.length;
+        found = body.body.every(
+          (old, i) =>
+            slice(before, old) === slice(next, n.body[i < at ? i : i + count]),
+        );
+      }
+    });
+    if (!found)
+      throw Error("This would join two statements. Check semicolons in Code.");
+    setSource(next);
+    const method = current().body.body.find((n) => n.key?.name === hook);
+    locate(method);
+    status("Added " + title + " · Undo to remove");
+  });
+}
+function draggablePiece(el, item) {
+  let suppress = false;
+  el.addEventListener(
+    "click",
+    (e) => {
+      if (suppress) {
+        e.stopImmediatePropagation();
+        suppress = false;
+      }
+    },
+    true,
+  );
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || ed.error || !current()) return;
+    suppress = false;
+    const x = e.clientX,
+      y = e.clientY;
+    el.setPointerCapture(e.pointerId);
+    el.onpointermove = (ev) => {
+      if (!el.hasPointerCapture(ev.pointerId)) return;
+      if (!drag && Math.hypot(x - ev.clientX, y - ev.clientY) > 6) {
+        suppress = true;
+        let ghost = el.cloneNode(true);
+        ghost.classList.add("ghost");
+        document.body.append(ghost);
+        const line = div(document.body, "snapline");
+        drag = { ghost, line, item, revision: ed.revision, owner: ed, el };
+        document.body.classList.add("dragging");
+      }
+      highlight(ev.clientX, ev.clientY);
+    };
+    el.onpointerup = (ev) => {
+      if (drag) {
+        highlight(ev.clientX, ev.clientY);
+        finishDrag(true);
+      }
+      el.onpointermove = null;
+    };
+    el.onpointercancel = () => finishDrag(false);
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && drag) {
+    drag.el.onpointermove = null;
+    finishDrag(false);
+  }
+});
+window.addEventListener("blur", () => finishDrag(false));
+function displayShelf() {
+  const shelf = $("pieces"),
+    query = $("search").value.trim().toLowerCase();
+  shelf.replaceChildren();
+  $("trayTitle").textContent = query ? "Search results" : names[category];
+  for (let child of $("tools").children)
+    child.classList.toggle("chosen", !query && child.dataset.kind === category);
+  let entries = [...actions];
+  for (let name of manifest.buttons)
+    for (let edge of ["pressed", "held", "released"]) {
+      const action = JSON.stringify(name);
+      entries.push([
+        "input",
+        name + " · " + edge,
+        "if (this.input[" +
+          action +
+          "]." +
+          edge +
+          ') {\n  this.game.log("' +
+          edge +
+          '", this);\n}',
+        "Check a named button",
+      ]);
+    }
+  if (!query && category === "data")
+    btn(
+      shelf,
+      "＋ Make a variable",
+      () => palette("data", undefined, undefined, "New variable"),
+      "createvar",
+    );
+  shelf.previousElementSibling.textContent =
+    category === "event" && !query
+      ? "Click to add an event or find its stack."
+      : "Drag into a stack or click to edit.";
+  if (category === "event" || query) {
+    for (let [key, title] of Object.entries(hooks)) {
+      if (query && !(title + " " + key).toLowerCase().includes(query)) continue;
+      let existing = current()?.body.body.find((n) => n.key?.name === key);
+      btn(
+        shelf,
+        title,
+        () => {
+          if (!current()) throw Error("Choose a behavior first.");
+          if (!existing) {
+            activeMethod = key;
+            setSource(
+              insertIn(
+                ed.doc,
+                current().body,
+                key + "(" + params(key) + ") {\n}",
+              ),
+            );
+          }
+          const event = current().body.body.find((n) => n.key?.name === key);
+          activeMethod = key;
+          locate(event);
+          $("board")
+            .querySelector('[data-start="' + event.start + '"]')
+            ?.scrollIntoView({ block: "nearest" });
+        },
+        "piece event",
+        existing ? "Go to " + key : "Add " + key,
+      );
+    }
+    if (!query) return;
+  }
+  for (let item of entries) {
+    const [key, title, s, desc] = item;
+    if (
+      query
+        ? ![...item, samples[title]].join(" ").toLowerCase().includes(query)
+        : category !== key
+    )
+      continue;
+    let el = btn(
+      shelf,
+      "",
+      () => palette(key, undefined, undefined, title),
+      "piece " + key,
+      title + " · " + desc,
+    );
+    el.setAttribute("aria-label", title);
+    for (let [index, part] of (samples[title] || title)
+      .split(/[\[\]]/)
+      .entries())
+      if (index % 2) make(el, "span", "sample", part);
+      else el.append(part);
+    draggablePiece(el, item);
+  }
+  if (!shelf.children.length) make(shelf, "p", "", "No matching blocks.");
+}
+$("search").oninput = displayShelf;
+for (let [key, title] of Object.entries(names)) {
+  let b = btn(
+    $("tools"),
+    title,
+    () => {
+      if (innerWidth <= 1220 || view === "code") return palette(key);
+      category = key;
+      $("search").value = "";
+      displayShelf();
+      $("pieces").parentElement.scrollTop = 0;
+    },
+    key,
+  );
+  b.dataset.kind = key;
   b.prepend(document.createElement("i"));
 }
 function projectInfo() {
@@ -1720,7 +2104,7 @@ window.addEventListener("beforeunload", (e) => {
 $("help").onclick = () => {
   modal("Working in Skiff Blocks");
   for (let line of [
-    "Pick a behavior, then click a value to edit it. Use + Add block inside an event to search for actions. Click ••• to move or remove a statement.",
+    "Pick a behavior, then click a value to edit it. On wide screens drag a block from the palette to the purple line. Escape cancels. Use + Add block inside an event to search for actions. Click ••• to move or remove a statement.",
     "Click source text to find its block. Click a card to locate its source. JS cards keep unsupported syntax verbatim. Syntax errors pause block editing until fixed.",
     "Ctrl / ⌘ Z undoes in the current module. Shift Z redoes with the same modifier. Ctrl / ⌘ S saves it. Use Tab and Enter to select controls.",
     "The demo opens as local drafts. Save JS downloads the current file. Replace your own demo copy and reload the game to test it. Open for local editing can write to a file you select on supported browsers.",

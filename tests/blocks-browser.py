@@ -58,6 +58,43 @@ for name in ["Move", "Jump", "Dash", "Pose", "Collect", "Gate"]:
     behavior(name)
     assert "0 JavaScript" in p.inner_text("#status"), name
 behavior("Dash")
+piece = p.locator('#pieces [aria-label="Set velocity"]')
+piece.click()
+assert p.locator("dialog select").first.is_visible()
+p.keyboard.press("Escape")
+dest = p.locator("#board .group.event").first.locator(".add").first
+a, z = piece.bounding_box(), dest.bounding_box()
+for cancel in [True, False]:
+    p.mouse.move(a["x"] + 18, a["y"] + 15)
+    p.mouse.down()
+    p.mouse.move(z["x"] + 35, z["y"] + 6, steps=8)
+    assert p.locator(".snapline").is_visible(), err
+    if cancel:
+        p.keyboard.press("Escape")
+    else:
+        shot("snap")
+    p.mouse.up()
+    if cancel:
+        assert src() == original
+assert src() == original.replace(
+    "    this.canDash = true;",
+    "    this.canDash = true;\n    this.entity.setVelocity(200, -100);",
+    1,
+), (err, p.inner_text("#status"))
+click("#undo")
+assert src() == original
+button("Sensing")
+assert p.locator("#pieces .input").count() > 0
+button("Events")
+p.locator("#pieces").get_by_text("When created", exact=True).click()
+assert src() == original
+p.fill("#search", "landing")
+shot("events")
+p.locator("#pieces").get_by_text("When landing", exact=True).click()
+assert src() == original
+behavior("Dash")
+button("Motion")
+print("PASS drag, snap, cancel, exact source, undo and categories")
 button("800")
 p.locator("dialog input").first.fill("650")
 confirm()
@@ -151,6 +188,7 @@ with p.expect_download() as dl:
 assert dl.value.path().read_text() == changed
 print("PASS guided velocity and saved hand-edited source")
 p.fill("#code", original + "\nif (")
+assert p.locator("#tray").get_attribute("inert") is not None
 shot("recovery")
 click("#undo")
 

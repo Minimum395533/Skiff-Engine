@@ -2,6 +2,12 @@
 
 Start the server from the repository root with `python -m http.server 8000 --bind 127.0.0.1`. Open [Blocks](http://127.0.0.1:8000/blocks/) or select **Blocks ↗** in the [game](http://127.0.0.1:8000/). Use the source project. The prebuilt Skiff.html demo is unchanged. The editor requires no package install.
 
+## Coming from Scratch
+
+Choose **Dash** and **Split**. Each yellow hat shows when Skiff calls a method. **Every physics step** checks input, while **When landing** lets you dash again. Green blocks combine conditions. The blue input inside **not** checks a named action, so changing the key binding still works. A **return** ends this call only. Motion uses pixels per second and negative Y points up.
+
+On screens wider than 1220 pixels, select **Motion**. Drag **set velocity** to the purple line under **When created**. Check the new line in JavaScript, then Undo. Escape cancels a drag. Click a palette block to choose a destination and edit its values. **Events** finds an existing stack or creates its method. On smaller screens use **＋ Add block** in the target stack.
+
 ## Five-minute review
 
 1. **Edit a block.** Choose Dash. Change 800 to 650 and select Apply. Inspect the num call in Split. Only that number should change. Select action to see named buttons and current bindings. Switch to Move to see a vector action.
@@ -17,7 +23,7 @@ Start the server from the repository root with `python -m http.server 8000 --bin
 - The editor recognizes top-level classes extending a named ScriptNode import from engine/game.js or engine/node.js, including aliases. The JavaScript file is the source of truth. A syntax tree with source offsets drives the controls. The original text is retained. No code is generated during a no-op save. The JS card count describes the selected view, not total project coverage.
 - A JavaScript card keeps unsupported syntax editable. Module-level imports, helpers and project declarations are available under Module code. Expression chips can also open a source editor. Unsupported dialects and syntax errors remain text drafts. Resolve syntax errors before saving. Only UTF-8 input is supported.
 - The toolbox offers guided templates with editable previews. It extracts common demo settings, actions, scene names, actor children, clips and assets statically. Unknown dynamic registries, full type inference, exhaustive method coverage and runtime manifests are outside this build. Some templates assume the example component names. Check custom projects in Code. Scope-aware rename is conservative and can reject otherwise safe changes.
-- This version uses click-to-insert nested blocks and move commands. It does not implement freeform dragging. History is per file. Player attachment targets the shipped demo structure and requires an exported class. There is no atomic multi-file save, automatic merge, continuous external-file watcher or live execution of edited code. Reopen external changes or use the handle-backed save check. Real device tests of native file permissions and user studies with beginning developers are outstanding.
+- Palette drops target statement boundaries in braced stacks. Use the ••• menu to reorder existing statements. Loose blocks are unsupported. History is per file. Player attachment targets the shipped demo structure and requires an exported class. There is no atomic multi-file save, automatic merge, continuous external-file watcher or live execution of edited code. Reopen external changes or use the handle-backed save check. Real device tests of native file permissions and user studies with beginning developers are outstanding.
 - The [design](../blocks.md) records the broader target. This branch is a review build. [API](../API.md) and [examples](../beginners.md#function-cookbook) cover runtime behavior.
 
 ## Repeat the tests
